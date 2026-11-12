@@ -88,20 +88,20 @@ def venn():
 # circles: name -> (centre, radius, outline style); regions: frozenset of circle names -> label lines (placed at the region's centroid)
 GRAPHS = {
  "agency": {
-   "circles": {"Cheap": ((370, 980), 235, "white"), "Fast": ((690, 980), 235, "green"),
-               "Booked solid": ((540, 1255), 235, "dash"), "Free": ((225, 1300), 200, "white")},
-   "names": {"Cheap": (300, 850), "Fast": (760, 850), "Booked solid": (610, 1385), "Free": (170, 1380)},
+   "circles": {"Fast": ((405, 980), 225, "green"), "Cheap": ((715, 980), 225, "white"),
+               "Booked solid": ((575, 1220), 225, "dash"), "Free": ((280, 1260), 195, "white")},
+   "names": {"Fast": (340, 860), "Cheap": (790, 860), "Booked solid": (650, 1345), "Free": (200, 1335)},
    "regions": {("Cheap", "Fast"): ["TIRE", "KICKERS"], ("Fast", "Booked solid"): ["REAL AD", "BUDGET"],
-               ("Cheap", "Booked solid"): ["SLOW", "(SEO ONLY)"], ("Cheap", "Free"): ["YOUR", "NEPHEW"],
-               ("Free", "Booked solid"): ["WORD OF", "MOUTH"]},
+               ("Cheap", "Booked solid"): ["SLOW", "(SEO ONLY)"], ("Fast", "Free"): ["YOUR", "NEPHEW"],
+               ("Free", "Booked solid"): ["WORD OF", "MOUTH"], ("Fast", "Free", "Booked solid"): ["NOT A", "THING"]},
    "chip": (("Cheap", "Fast", "Booked solid"), ["DOESN'T", "EXIST"])},
  "homeowner": {
-   "circles": {"Cheap": ((370, 980), 235, "white"), "Fast": ((690, 980), 235, "green"),
-               "Done right": ((540, 1255), 235, "dash"), "Free": ((225, 1300), 200, "white")},
-   "names": {"Cheap": (300, 850), "Fast": (760, 850), "Done right": (610, 1385), "Free": (170, 1380)},
+   "circles": {"Fast": ((405, 980), 225, "green"), "Cheap": ((715, 980), 225, "white"),
+               "Done right": ((575, 1220), 225, "dash"), "Free": ((280, 1260), 195, "white")},
+   "names": {"Fast": (340, 860), "Cheap": (790, 860), "Done right": (650, 1345), "Free": (200, 1335)},
    "regions": {("Cheap", "Fast"): ["REDO IN", "6 MONTHS"], ("Fast", "Done right"): ["PREMIUM", "PRICE"],
-               ("Cheap", "Done right"): ["WAIT", "3 MONTHS"], ("Cheap", "Free"): ["BROTHER-", "IN-LAW"],
-               ("Free", "Done right"): ["DIY +", "YOUTUBE"]},
+               ("Cheap", "Done right"): ["WAIT", "3 MONTHS"], ("Fast", "Free"): ["BROTHER-", "IN-LAW"],
+               ("Free", "Done right"): ["DIY +", "YOUTUBE"], ("Fast", "Free", "Done right"): ["IN YOUR", "DREAMS"]},
    "chip": (("Cheap", "Fast", "Done right"), ["NOT", "HAPPENING"])},
 }
 
@@ -118,7 +118,7 @@ def venn4(g):
         if st == "dash": dashed_circle(d, (x * SS, y * SS), r * SS, (255, 255, 255, 235), 3 * SS, 16 * SS, 11 * SS)
         else: d.ellipse(box, outline=(83, 168, 83, 255) if st == "green" else (255, 255, 255, 235), width=(4 if st == "green" else 3) * SS)
     im = im.resize((W, H), Image.LANCZOS); d = ImageDraw.Draw(im)
-    serif = font("InstrumentSerif.ttf", 58); mono = font("PlexMono.ttf", 20)
+    serif = font("InstrumentSerif.ttf", 56); mono = font("PlexMono.ttf", 19)
     def ctext(cx, y, t, f, col=(255, 255, 255)):
         tw = d.textlength(t, font=f); d.text((cx - tw / 2, y), t, font=f, fill=col)
     for nm, (x, y) in g["names"].items(): ctext(x, y, nm, serif)
@@ -131,7 +131,7 @@ def venn4(g):
         i = np.argmax(np.where(m, clear, -1)); return float(xs.flat[i]), float(ys.flat[i])
     small = font("PlexMono.ttf", 16)
     for members, lines in g["regions"].items():
-        f_, lh = (small, 19) if "Free" in members and "Cheap" in members else (mono, 24)     # the narrow Free/Cheap sliver gets smaller type
+        f_, lh = (small, 18) if "Free" in members and "Fast" in members else (mono, 22)     # the narrow Free/Cheap sliver gets smaller type
         cx, cy = centroid(members); y0 = cy - len(lines) * lh / 2
         for i, l in enumerate(lines): ctext(cx, y0 + i * lh, l, f_)
     members, lines = g["chip"]; cx, cy = centroid(members); chip = font("PlexMono.ttf", 20)
