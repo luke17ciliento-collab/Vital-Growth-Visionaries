@@ -8,8 +8,9 @@ F = os.path.join(os.path.dirname(S), "fonts")
 W, H, FPS = 1080, 1920, 30
 TRADE = os.environ.get("TRADE", "contractor")      # contractor | powerwash
 SRC, T0, DUR = {"contractor": (os.path.join(S, "src", "g1128.mov"), 4.3, 7.0),
-                "powerwash": (os.path.join(os.path.dirname(S), "pw", "mega", "VGV", "2026-08-14 11.20.26.mov"), 14.5, 7.0)}[TRADE]
-DENOISE = "1.6:1.6:6:6" if TRADE == "powerwash" else "1.0:1.0:4:4"      # foliage-heavy footage gets light temporal denoise
+                "powerwash": (os.path.join(os.path.dirname(S), "pw", "mega", "VGV", "2026-08-14 11.20.26.mov"), 14.5, 7.0),
+                "agency": (os.path.join(os.path.dirname(S), "pw", "mega", "VGV", "2026-08-14 11.20.26.mov"), 14.5, 7.0)}[TRADE]
+DENOISE = "1.6:1.6:6:6" if TRADE in ("powerwash", "agency") else "1.0:1.0:4:4"      # foliage-heavy footage gets light temporal denoise
 GRADE = ("zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=mobius:param=0.35:desat=0,"
          "zscale=t=bt709:m=bt709:r=tv,format=yuv420p,curves=master='0/0 0.25/0.235 0.5/0.5 0.75/0.765 1/1',"
          "hqdn3d={dn},{punch}scale=1080:1920:flags=lanczos,unsharp=5:5:0.45:5:5:0,fps=30")
@@ -24,6 +25,9 @@ HOOKS = {   # caption box text (the hook) per trial reel
  "powerwash":  {"A": "If an agency promises your power washing company all 3, run",
                 "B": "Every power washing company wants all 3. Pick 2.",
                 "C": "When a power washer wants cheap, fast and booked solid, send them this"},
+ "agency":     {"A": "If an agency promises you all 3, run",
+                "B": "Every service business owner wants all 3. Pick 2.",
+                "C": "When a business owner wants cheap, fast and booked solid, send them this"},
 }[TRADE]
 
 def font(name, size): return ImageFont.truetype(os.path.join(F, name), size)
