@@ -6,19 +6,25 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 S = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 F = os.path.join(os.path.dirname(S), "fonts")
 W, H, FPS = 1080, 1920, 30
-SRC, T0, DUR = os.path.join(S, "src", "g1128.mov"), 4.3, 7.0
+TRADE = os.environ.get("TRADE", "contractor")      # contractor | powerwash
+SRC, T0, DUR = {"contractor": (os.path.join(S, "src", "g1128.mov"), 4.3, 7.0),
+                "powerwash": (os.path.join(os.path.dirname(S), "pw", "mega", "VGV", "2026-08-14 11.20.26.mov"), 14.5, 7.0)}[TRADE]
+DENOISE = "1.6:1.6:6:6" if TRADE == "powerwash" else "1.0:1.0:4:4"      # foliage-heavy footage gets light temporal denoise
 GRADE = ("zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=mobius:param=0.35:desat=0,"
          "zscale=t=bt709:m=bt709:r=tv,format=yuv420p,curves=master='0/0 0.25/0.235 0.5/0.5 0.75/0.765 1/1',"
-         "hqdn3d=1.0:1.0:4:4,{punch}scale=1080:1920:flags=lanczos,unsharp=5:5:0.45:5:5:0,fps=30")
+         "hqdn3d={dn},{punch}scale=1080:1920:flags=lanczos,unsharp=5:5:0.45:5:5:0,fps=30")
 
 PUNCH = float(os.environ.get("PUNCH", "0"))      # trial-variant punch-in on the footage only (text stays in the safe area)
-GRADE = GRADE.replace("{punch}", f"crop=iw*{1 - PUNCH:.3f}:ih*{1 - PUNCH:.3f}," if PUNCH > 0 else "")
+GRADE = GRADE.replace("{dn}", DENOISE).replace("{punch}", f"crop=iw*{1 - PUNCH:.3f}:ih*{1 - PUNCH:.3f}," if PUNCH > 0 else "")
 
 HOOKS = {   # caption box text (the hook) per trial reel
-    "A": "If an agency promises you all 3, run",
-    "B": "Every contractor wants all 3. Pick 2.",
-    "C": "When a contractor wants cheap, fast and booked solid, send them this",
-}
+ "contractor": {"A": "If an agency promises you all 3, run",
+                "B": "Every contractor wants all 3. Pick 2.",
+                "C": "When a contractor wants cheap, fast and booked solid, send them this"},
+ "powerwash":  {"A": "If an agency promises your power washing company all 3, run",
+                "B": "Every power washing company wants all 3. Pick 2.",
+                "C": "When a power washer wants cheap, fast and booked solid, send them this"},
+}[TRADE]
 
 def font(name, size): return ImageFont.truetype(os.path.join(F, name), size)
 
