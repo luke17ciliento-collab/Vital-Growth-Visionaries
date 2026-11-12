@@ -9,7 +9,10 @@ W, H, FPS = 1080, 1920, 30
 SRC, T0, DUR = os.path.join(S, "src", "g1128.mov"), 4.3, 7.0
 GRADE = ("zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=mobius:param=0.35:desat=0,"
          "zscale=t=bt709:m=bt709:r=tv,format=yuv420p,curves=master='0/0 0.25/0.235 0.5/0.5 0.75/0.765 1/1',"
-         "hqdn3d=1.0:1.0:4:4,scale=1080:1920:flags=lanczos,unsharp=5:5:0.45:5:5:0,fps=30")
+         "hqdn3d=1.0:1.0:4:4,{punch}scale=1080:1920:flags=lanczos,unsharp=5:5:0.45:5:5:0,fps=30")
+
+PUNCH = float(os.environ.get("PUNCH", "0"))      # trial-variant punch-in on the footage only (text stays in the safe area)
+GRADE = GRADE.replace("{punch}", f"crop=iw*{1 - PUNCH:.3f}:ih*{1 - PUNCH:.3f}," if PUNCH > 0 else "")
 
 HOOKS = {   # caption box text (the hook) per trial reel
     "A": "If an agency promises you all 3, run",
