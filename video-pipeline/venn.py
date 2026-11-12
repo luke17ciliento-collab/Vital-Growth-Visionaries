@@ -9,7 +9,8 @@ W, H, FPS = 1080, 1920, 30
 TRADE = os.environ.get("TRADE", "contractor")      # contractor | powerwash
 SRC, T0, DUR = {"contractor": (os.path.join(S, "src", "g1128.mov"), 4.3, 7.0),
                 "powerwash": (os.path.join(os.path.dirname(S), "pw", "mega", "VGV", "2026-08-14 11.20.26.mov"), 14.5, 7.0),
-                "agency": (os.path.join(os.path.dirname(S), "pw", "mega", "VGV", "2026-08-14 11.20.26.mov"), 14.5, 7.0)}[TRADE]
+                "agency": (os.path.join(os.path.dirname(S), "pw", "mega", "VGV", "2026-08-14 11.20.26.mov"), 14.5, 7.0),
+                "agency_garage": (os.path.join(S, "src", "g1128.mov"), 4.3, 7.0)}[TRADE]
 DENOISE = "1.6:1.6:6:6" if TRADE in ("powerwash", "agency") else "1.0:1.0:4:4"      # foliage-heavy footage gets light temporal denoise
 GRADE = ("zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=mobius:param=0.35:desat=0,"
          "zscale=t=bt709:m=bt709:r=tv,format=yuv420p,curves=master='0/0 0.25/0.235 0.5/0.5 0.75/0.765 1/1',"
@@ -28,7 +29,9 @@ HOOKS = {   # caption box text (the hook) per trial reel
  "agency":     {"A": "If an agency promises you all 3, run",
                 "B": "Every service business owner wants all 3. Pick 2.",
                 "C": "If you have a difficult homeowner who wants all 3, send them this"},
-}[TRADE]
+}
+HOOKS["agency_garage"] = HOOKS["agency"]
+HOOKS = HOOKS[TRADE]
 
 def font(name, size): return ImageFont.truetype(os.path.join(F, name), size)
 
@@ -144,7 +147,7 @@ GRAPH_FOR = {"A": "agency", "B": "agency", "C": "homeowner"}
 
 def overlay(hk):
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ov.alpha_composite(venn4(GRAPHS[GRAPH_FOR[hk]]) if TRADE == "agency" else venn())
+    ov.alpha_composite(venn4(GRAPHS[GRAPH_FOR[hk]]) if TRADE.startswith("agency") else venn())
     cb = caption_box(HOOKS[hk]); ov.alpha_composite(cb, ((W - cb.width) // 2, 720 - cb.height))   # box bottom sits just above the diagram
     return ov
 
