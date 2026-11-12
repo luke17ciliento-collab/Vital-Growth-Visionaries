@@ -27,7 +27,7 @@ HOOKS = {   # caption box text (the hook) per trial reel
                 "C": "When a power washer wants cheap, fast and booked solid, send them this"},
  "agency":     {"A": "If an agency promises you all 3, run",
                 "B": "Every service business owner wants all 3. Pick 2.",
-                "C": "When a business owner wants cheap, fast and booked solid, send them this"},
+                "C": "If you have a difficult homeowner who wants all 3, send them this"},
 }[TRADE]
 
 def font(name, size): return ImageFont.truetype(os.path.join(F, name), size)
@@ -84,8 +84,67 @@ def venn():
     for i, l in enumerate(lines): ctext((cx, cy - 26 + i * 26), l, chip, (6, 30, 26))
     return im
 
+# Four-circle version (owner's request 2026-11-12): a "Free" circle adds the funny corner, like the reference's Free / DIY.
+# circles: name -> (centre, radius, outline style); regions: frozenset of circle names -> label lines (placed at the region's centroid)
+GRAPHS = {
+ "agency": {
+   "circles": {"Cheap": ((370, 980), 235, "white"), "Fast": ((690, 980), 235, "green"),
+               "Booked solid": ((540, 1255), 235, "dash"), "Free": ((225, 1300), 200, "white")},
+   "names": {"Cheap": (300, 850), "Fast": (760, 850), "Booked solid": (610, 1385), "Free": (170, 1380)},
+   "regions": {("Cheap", "Fast"): ["TIRE", "KICKERS"], ("Fast", "Booked solid"): ["REAL AD", "BUDGET"],
+               ("Cheap", "Booked solid"): ["SLOW", "(SEO ONLY)"], ("Cheap", "Free"): ["YOUR", "NEPHEW"],
+               ("Free", "Booked solid"): ["WORD OF", "MOUTH"]},
+   "chip": (("Cheap", "Fast", "Booked solid"), ["DOESN'T", "EXIST"])},
+ "homeowner": {
+   "circles": {"Cheap": ((370, 980), 235, "white"), "Fast": ((690, 980), 235, "green"),
+               "Done right": ((540, 1255), 235, "dash"), "Free": ((225, 1300), 200, "white")},
+   "names": {"Cheap": (300, 850), "Fast": (760, 850), "Done right": (610, 1385), "Free": (170, 1380)},
+   "regions": {("Cheap", "Fast"): ["REDO IN", "6 MONTHS"], ("Fast", "Done right"): ["PREMIUM", "PRICE"],
+               ("Cheap", "Done right"): ["WAIT", "3 MONTHS"], ("Cheap", "Free"): ["BROTHER-", "IN-LAW"],
+               ("Free", "Done right"): ["DIY +", "YOUTUBE"]},
+   "chip": (("Cheap", "Fast", "Done right"), ["NOT", "HAPPENING"])},
+}
+
+def venn4(g):
+    import numpy as np
+    SS = 2; im = Image.new("RGBA", (W * SS, H * SS), (0, 0, 0, 0))
+    shades = [(10, 70, 62, 140), (12, 92, 78, 140), (8, 60, 52, 150), (20, 82, 60, 140)]
+    for (nm, ((x, y), r, st)), fc in zip(g["circles"].items(), shades):
+        lay = Image.new("RGBA", im.size, (0, 0, 0, 0)); ImageDraw.Draw(lay).ellipse([(x - r) * SS, (y - r) * SS, (x + r) * SS, (y + r) * SS], fill=fc)
+        im = Image.alpha_composite(im, lay)
+    d = ImageDraw.Draw(im)
+    for nm, ((x, y), r, st) in g["circles"].items():
+        box = [(x - r) * SS, (y - r) * SS, (x + r) * SS, (y + r) * SS]
+        if st == "dash": dashed_circle(d, (x * SS, y * SS), r * SS, (255, 255, 255, 235), 3 * SS, 16 * SS, 11 * SS)
+        else: d.ellipse(box, outline=(83, 168, 83, 255) if st == "green" else (255, 255, 255, 235), width=(4 if st == "green" else 3) * SS)
+    im = im.resize((W, H), Image.LANCZOS); d = ImageDraw.Draw(im)
+    serif = font("InstrumentSerif.ttf", 58); mono = font("PlexMono.ttf", 20)
+    def ctext(cx, y, t, f, col=(255, 255, 255)):
+        tw = d.textlength(t, font=f); d.text((cx - tw / 2, y), t, font=f, fill=col)
+    for nm, (x, y) in g["names"].items(): ctext(x, y, nm, serif)
+    ys, xs = np.mgrid[700:1500:3, 60:960:3]
+    inside = {nm: (xs - x) ** 2 + (ys - y) ** 2 < r * r for nm, ((x, y), r, _) in g["circles"].items()}
+    clear = np.min([np.abs(np.hypot(xs - x, ys - y) - r) for (x, y), r, _ in g["circles"].values()], axis=0)
+    def centroid(members):        # the roomiest point of the region (farthest from every circle edge)
+        m = np.ones_like(xs, bool)
+        for nm in inside: m &= inside[nm] if nm in members else ~inside[nm]
+        i = np.argmax(np.where(m, clear, -1)); return float(xs.flat[i]), float(ys.flat[i])
+    small = font("PlexMono.ttf", 16)
+    for members, lines in g["regions"].items():
+        f_, lh = (small, 19) if "Free" in members and "Cheap" in members else (mono, 24)     # the narrow Free/Cheap sliver gets smaller type
+        cx, cy = centroid(members); y0 = cy - len(lines) * lh / 2
+        for i, l in enumerate(lines): ctext(cx, y0 + i * lh, l, f_)
+    members, lines = g["chip"]; cx, cy = centroid(members); chip = font("PlexMono.ttf", 20)
+    cw = max(d.textlength(l, font=chip) for l in lines) + 22; ch = 24 * len(lines) + 12
+    d.rounded_rectangle([cx - cw / 2, cy - ch / 2, cx + cw / 2, cy + ch / 2], radius=4, fill=(212, 255, 90))     # lime highlight, like the reference's "dream on"
+    for i, l in enumerate(lines): ctext(cx, cy - ch / 2 + 5 + i * 24, l, chip, (6, 30, 26))
+    return im
+
+GRAPH_FOR = {"A": "agency", "B": "agency", "C": "homeowner"}
+
 def overlay(hk):
-    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ov.alpha_composite(venn())
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ov.alpha_composite(venn4(GRAPHS[GRAPH_FOR[hk]]) if TRADE == "agency" else venn())
     cb = caption_box(HOOKS[hk]); ov.alpha_composite(cb, ((W - cb.width) // 2, 720 - cb.height))   # box bottom sits just above the diagram
     return ov
 
