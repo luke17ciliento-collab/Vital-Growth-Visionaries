@@ -10,7 +10,9 @@ case $V in
   B) VF="setpts=PTS/1.05,crop=iw*0.97:ih*0.97,scale=1080:1920:flags=lanczos,eq=brightness=0.012"; AF="atempo=1.05"; SS=0 ;;
   C) VF="setpts=PTS/1.08,crop=iw*0.95:ih*0.95,scale=1080:1920:flags=lanczos,colorbalance=rs=0.03:bs=-0.03"; AF="atempo=1.08"; SS=0.15 ;;
 esac
-[ "${NOCROP:-0}" = 1 ] && VF=$(echo "$VF" | sed -E 's/crop=iw\*0\.9[57]:ih\*0\.9[57],scale=1080:1920:flags=lanczos,//')
+# NOGRADE=1: keep the variant's speed and punch-in but skip its brightness/warmth change (owner asked for no colour grade).
+[ "${NOGRADE:-0}" = 1 ] && VF=$(echo "$VF" | sed -E 's/,eq=brightness=[0-9.]+//; s/,colorbalance=[^,]*//')
+[ "${NOCROP:-0}" = 1 ] && VF=$(echo "$VF" | sed -E 's/,crop=iw\*0\.9[57]:ih\*0\.9[57],scale=1080:1920:flags=lanczos//')
 ffmpeg -v error -y -ss $SS -i "$M" -vf "$VF,unsharp=5:5:0.35:5:5:0,fps=30,format=yuv420p" -af "$AF,loudnorm=I=-14:TP=-1.0:LRA=9" \
   -c:v libx264 -preset slow -profile:v high -level:v 4.2 -crf 13 -maxrate 20M -bufsize 30M -g 30 -keyint_min 30 -sc_threshold 0 \
   -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv \
