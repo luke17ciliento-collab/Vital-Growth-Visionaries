@@ -30,16 +30,16 @@ def emoji_img(t, size):
     im = Image.new("RGBA", (sum(o.width for o in out) + 6 * (len(out) - 1), size), (0, 0, 0, 0)); x = 0
     for o in out: im.alpha_composite(o, (x, 0)); x += o.width + 6
     return im
-F = "/usr/share/fonts/opentype/inter/Inter-Black.otf"
+F = "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf"      # reference style: plain white, black outline, medium weight
 def hook_img(hk):
-    lines = HOOKS[hk]; size = 78 if len(lines) >= 5 else 90; f = ImageFont.truetype(F, size); lh = int(size * 1.12); st = 9
+    lines = HOOKS[hk]; size = 70 if len(lines) >= 5 else 78; f = ImageFont.truetype(F, size); lh = int(size * 1.2); st = 7
     im = Image.new("RGBA", (W, lh * len(lines) + 40), (0, 0, 0, 0)); d = ImageDraw.Draw(im); sp = d.textlength(" ", font=f)
     for i, parts in enumerate(lines):
         ws = [emoji_img(t, int(size * 0.95)).width if is_emoji(t) else d.textlength(t, font=f) for t, _ in parts]
         x = (W - (sum(ws) + sp * (len(parts) - 1))) / 2
         for (t, col), w in zip(parts, ws):
             if is_emoji(t): im.alpha_composite(emoji_img(t, int(size * 0.95)), (int(x), 14 + i * lh + int(size * 0.14)))
-            else: d.text((x, 14 + i * lh), t, font=f, fill=col, stroke_width=st, stroke_fill=(0, 0, 0))
+            else: d.text((x, 14 + i * lh), t, font=f, fill=WHT, stroke_width=st, stroke_fill=(0, 0, 0))
             x += w + sp
     return im
 def overlay(hk, t=99):
