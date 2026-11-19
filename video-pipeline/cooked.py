@@ -9,38 +9,60 @@ CARD = f"{R}/adsmock/VGV_bad_ads_results_mock_overlay.png"
 PUNCH = float(os.environ.get("PUNCH", "0"))
 VF = ("zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=mobius:param=0.35:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,"
       + (f"crop=iw*{1 - PUNCH:.3f}:ih*{1 - PUNCH:.3f}," if PUNCH > 0 else "") + "scale=1080:1920:flags=lanczos,fps=30")
-YEL = (255, 214, 10); RED = (255, 70, 60); WHT = (255, 255, 255)
-# each line is a list of (text, colour); the emotion word is the coloured one
+WHT = (255, 255, 255)
+SK, CRY, PEACE, PEEK, BAGS = "\U0001F480", "\U0001F62D", "\u270C", "\U0001FAE3", "\U0001FAE9"
+# one flowing paragraph per version, like the reference (white, heavy black outline, emojis inline)
 HOOKS = {
- "A": [[("BROOO", WHT), ("\U0001F480\U0001F480", WHT)], [("$4,118 spent.", WHT)], [("2 leads.", RED)], [("These ads are", WHT)], [("COOKED", YEL), ("\U0001F62D", WHT)]],
- "B": [[("If your agency", WHT)], [("sends you", WHT)], [("THIS report,", YEL), ("\U0001FAE9", WHT)], [("FIRE THEM", RED), ("\u270C\uFE0F", WHT)]],
- "C": [[("Would you pay", WHT)], [("$2,059", RED), ("\U0001F480", WHT)], [("for ONE lead?", WHT)], [("Check your ads", YEL)], [("right now", YEL), ("\U0001FAE3", WHT)]],
- "D": [[("This epoxy company", WHT)], [("just sent me this", WHT), ("\U0001FAE9", WHT)], [("and asked if it was", WHT)], [("good", YEL), ("for his", WHT)], [("first ad", WHT), ("\U0001F62D\u270C\uFE0F", WHT)]],
- "F": [[("This epoxy company", WHT)], [("just sent me this", WHT), ("\U0001F480", WHT)], [("Is this", WHT), ("good", YEL)], [("or", WHT), ("nah?", RED), ("\U0001FAE3", WHT)]],
- "E": [[("Epoxy company", WHT)], [("just sent me this", WHT), ("\U0001F480", WHT)], [("Wrap it up bro", RED), ("\U0001F62D", WHT)], [("Just let me", YEL)], [("run them", YEL), ("\u270C\uFE0F", WHT)]],
+ "A": f"BROOO{SK}{SK} $4,118 spent. 2 leads. These ads are COOKED{CRY}",
+ "B": f"If your agency sends you THIS report{BAGS} FIRE THEM{PEACE}",
+ "C": f"Would you pay $2,059{SK} for ONE lead? Check your ads right now{PEEK}",
+ "D": f"This epoxy company just sent me this{BAGS} and asked if it was good for his first ad{CRY}{PEACE}",
+ "E": f"Epoxy company just sent me this{SK} Wrap it up bro{CRY} Just let me run them{PEACE}",
+ "F": f"This epoxy company just sent me this{SK} Is this good or nah?{PEEK}",
 }
-EMO = "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf"
-def is_emoji(t): return any(ord(c) > 0x2000 for c in t)
-def emoji_img(t, size):
-    f = ImageFont.truetype(EMO, 109); out = []
-    for ch in t:
-        if ch == "\uFE0F": continue
-        e = Image.new("RGBA", (136, 128), (0, 0, 0, 0)); ImageDraw.Draw(e).text((0, 0), ch, font=f, embedded_color=True)
-        e = e.crop(e.getbbox()); k = size / e.height; out.append(e.resize((int(e.width * k), size), Image.LANCZOS))
-    im = Image.new("RGBA", (sum(o.width for o in out) + 6 * (len(out) - 1), size), (0, 0, 0, 0)); x = 0
-    for o in out: im.alpha_composite(o, (x, 0)); x += o.width + 6
-    return im
-F = "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf"      # reference style: plain white, black outline, medium weight
-def hook_img(hk):
-    lines = HOOKS[hk]; size = 70 if len(lines) >= 5 else 78; f = ImageFont.truetype(F, size); lh = int(size * 1.2); st = 7
-    im = Image.new("RGBA", (W, lh * len(lines) + 40), (0, 0, 0, 0)); d = ImageDraw.Draw(im); sp = d.textlength(" ", font=f)
-    for i, parts in enumerate(lines):
-        ws = [emoji_img(t, int(size * 0.95)).width if is_emoji(t) else d.textlength(t, font=f) for t, _ in parts]
-        x = (W - (sum(ws) + sp * (len(parts) - 1))) / 2
-        for (t, col), w in zip(parts, ws):
-            if is_emoji(t): im.alpha_composite(emoji_img(t, int(size * 0.95)), (int(x), 14 + i * lh + int(size * 0.14)))
-            else: d.text((x, 14 + i * lh), t, font=f, fill=WHT, stroke_width=st, stroke_fill=(0, 0, 0))
-            x += w + sp
+F = f"{S}/assets/Montserrat-600.ttf"
+EMO = {SK: "1f480", CRY: "1f62d", PEACE: "270c-fe0f", PEEK: "1fae3", BAGS: "1fae9"}
+def emoji_img(ch, size): return Image.open(f"{S}/assets/emoji160/{EMO[ch]}.png").convert("RGBA").resize((size, size), Image.LANCZOS)
+def tokens(word):            # split a word into text runs and single emojis
+    out, cur = [], ""
+    for ch in word:
+        if ch in EMO:
+            if cur: out.append(cur); cur = ""
+            out.append(ch)
+        else: cur += ch
+    return out + ([cur] if cur else [])
+def hook_img(hk, size=72, maxw=880, st=9, track=-0.5):
+    f = ImageFont.truetype(F, size); d = ImageDraw.Draw(Image.new("RGBA", (1, 1))); es = int(size * 1.12)
+    def tw(t): return sum(d.textlength(c, font=f) + track for c in t)
+    def ww(word): return sum(es + 4 if t in EMO else tw(t) for t in tokens(word))
+    sp = d.textlength(" ", font=f) + 5
+    def wrap(mw):
+        lines, cur, cw = [], [], 0
+        for w in HOOKS[hk].split():
+            x = ww(w)
+            if cur and cw + sp + x > mw: lines.append(cur); cur, cw = [w], x
+            else: cw += (sp if cur else 0) + x; cur.append(w)
+        return lines + [cur]
+    n = len(wrap(maxw)); mw = maxw
+    while mw > 400 and len(wrap(mw - 10)) == n: mw -= 10         # balance the lines
+    lines = wrap(mw); lh = int(size * 1.22); im = Image.new("RGBA", (W, lh * len(lines) + 40), (0, 0, 0, 0)); dd = ImageDraw.Draw(im)
+    for i, ws in enumerate(lines):
+        x = (W - (sum(ww(w) for w in ws) + sp * (len(ws) - 1))) / 2; y = 14 + i * lh
+        for w in ws:
+            for t in tokens(w):
+                if t in EMO: im.alpha_composite(emoji_img(t, es), (int(x + 2), int(y + size * 0.12))); x += es + 4
+                else:
+                    for c in t: dd.text((x, y), c, font=f, fill=(0, 0, 0), stroke_width=st, stroke_fill=(0, 0, 0)); x += d.textlength(c, font=f) + track
+            x += sp
+    # second pass: white faces on top so outlines of neighbouring letters never cover a letter
+    for i, ws in enumerate(lines):
+        x = (W - (sum(ww(w) for w in ws) + sp * (len(ws) - 1))) / 2; y = 14 + i * lh
+        for w in ws:
+            for t in tokens(w):
+                if t in EMO: x += es + 4
+                else:
+                    for c in t: dd.text((x, y), c, font=f, fill=WHT); x += d.textlength(c, font=f) + track
+            x += sp
     return im
 def overlay(hk, t=99):
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); h = hook_img(hk)
