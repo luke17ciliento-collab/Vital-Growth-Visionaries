@@ -16,6 +16,7 @@ HOOKS = {
  "B": [[("If your agency", WHT)], [("sends you", WHT)], [("THIS report,", YEL)], [("FIRE THEM", RED)]],                                      # anger / warning
  "C": [[("Would you pay", WHT)], [("$2,059", RED)], [("for ONE lead?", WHT)], [("Check your ads", YEL)], [("right now", YEL)]],             # fear / curiosity
  "D": [[("This epoxy company", WHT)], [("just sent me this", WHT)], [("and asked if it was", WHT)], [("good", YEL), ("for his", WHT)], [("first ad", WHT), ("\U0001F62D\u270C\uFE0F", WHT)]],
+ "F": [[("This epoxy company", WHT)], [("just sent me this.", WHT)], [("Is this", WHT), ("good", YEL)], [("or", WHT), ("nah?", RED), ("\U0001FAE3", WHT)]],
  "E": [[("Epoxy company", WHT)], [("just sent me this.", WHT)], [("Wrap it up bro", RED), ("\U0001F62D", WHT)], [("Just let me", YEL)], [("run them", YEL)]],
 }
 EMO = "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf"
