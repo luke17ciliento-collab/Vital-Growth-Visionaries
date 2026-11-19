@@ -12,12 +12,12 @@ VF = ("zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=m
 YEL = (255, 214, 10); RED = (255, 70, 60); WHT = (255, 255, 255)
 # each line is a list of (text, colour); the emotion word is the coloured one
 HOOKS = {
- "A": [[("BROOO.", WHT)], [("$4,118 spent.", WHT)], [("2 leads.", RED)], [("These ads are", WHT)], [("COOKED", YEL)]],                       # shock
- "B": [[("If your agency", WHT)], [("sends you", WHT)], [("THIS report,", YEL)], [("FIRE THEM", RED)]],                                      # anger / warning
- "C": [[("Would you pay", WHT)], [("$2,059", RED)], [("for ONE lead?", WHT)], [("Check your ads", YEL)], [("right now", YEL)]],             # fear / curiosity
- "D": [[("This epoxy company", WHT)], [("just sent me this", WHT)], [("and asked if it was", WHT)], [("good", YEL), ("for his", WHT)], [("first ad", WHT), ("\U0001F62D\u270C\uFE0F", WHT)]],
- "F": [[("This epoxy company", WHT)], [("just sent me this.", WHT)], [("Is this", WHT), ("good", YEL)], [("or", WHT), ("nah?", RED), ("\U0001FAE3", WHT)]],
- "E": [[("Epoxy company", WHT)], [("just sent me this.", WHT)], [("Wrap it up bro", RED), ("\U0001F62D", WHT)], [("Just let me", YEL)], [("run them", YEL)]],
+ "A": [[("BROOO", WHT), ("\U0001F480\U0001F480", WHT)], [("$4,118 spent.", WHT)], [("2 leads.", RED)], [("These ads are", WHT)], [("COOKED", YEL), ("\U0001F62D", WHT)]],
+ "B": [[("If your agency", WHT)], [("sends you", WHT)], [("THIS report,", YEL), ("\U0001FAE9", WHT)], [("FIRE THEM", RED), ("\u270C\uFE0F", WHT)]],
+ "C": [[("Would you pay", WHT)], [("$2,059", RED), ("\U0001F480", WHT)], [("for ONE lead?", WHT)], [("Check your ads", YEL)], [("right now", YEL), ("\U0001FAE3", WHT)]],
+ "D": [[("This epoxy company", WHT)], [("just sent me this", WHT), ("\U0001FAE9", WHT)], [("and asked if it was", WHT)], [("good", YEL), ("for his", WHT)], [("first ad", WHT), ("\U0001F62D\u270C\uFE0F", WHT)]],
+ "F": [[("This epoxy company", WHT)], [("just sent me this", WHT), ("\U0001F480", WHT)], [("Is this", WHT), ("good", YEL)], [("or", WHT), ("nah?", RED), ("\U0001FAE3", WHT)]],
+ "E": [[("Epoxy company", WHT)], [("just sent me this", WHT), ("\U0001F480", WHT)], [("Wrap it up bro", RED), ("\U0001F62D", WHT)], [("Just let me", YEL)], [("run them", YEL), ("\u270C\uFE0F", WHT)]],
 }
 EMO = "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf"
 def is_emoji(t): return any(ord(c) > 0x2000 for c in t)
