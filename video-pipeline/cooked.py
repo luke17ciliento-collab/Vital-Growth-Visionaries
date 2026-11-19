@@ -31,7 +31,7 @@ def tokens(word):            # split a word into text runs and single emojis
             out.append(ch)
         else: cur += ch
     return out + ([cur] if cur else [])
-def hook_img(hk, size=72, maxw=880, st=9, track=-0.5):
+def hook_img(hk, size=75, maxw=880, st=9, track=-0.5):
     f = ImageFont.truetype(F, size); d = ImageDraw.Draw(Image.new("RGBA", (1, 1))); es = int(size * 1.12)
     def tw(t): return sum(d.textlength(c, font=f) + track for c in t)
     def ww(word): return sum(es + 4 if t in EMO else tw(t) for t in tokens(word))
