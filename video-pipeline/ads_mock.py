@@ -25,7 +25,7 @@ d.text((s(196),s(346)),"Active",font=F("Medium",s(32)),fill=(74,201,120)); d.tex
 def metric(x,val,l1,l2=None):
     d.text((x,s(416)),val,font=F("SemiBold",s(48)),fill=(240,243,247)); d.text((x,s(492)),l1,font=F("Regular",s(34)),fill=(170,180,194))
     if l2: d.text((x,s(546)),l2,font=F("Regular",s(34)),fill=(170,180,194))
-metric(s(70),"2","Meta Leads"); metric(s(362),"$2,059.12","Cost per","Meta Lead"); metric(s(668),"$4,118.24","Spent")
+metric(s(70),"2","Meta Leads"); metric(s(362),"$2,059.12","Cost per Lead","(Form)"); metric(s(668),"$4,118.24","Spent")
 for x in (s(336),s(642)): d.line([x,s(408),x,s(600)],fill=(52,62,80),width=s(2))
 # hand-scribble over the campaign name (brand green), like a finger redaction
 random.seed(7); sc=Image.new("RGBA",(W,H),(0,0,0,0)); sd=ImageDraw.Draw(sc)
