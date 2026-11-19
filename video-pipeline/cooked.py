@@ -12,24 +12,40 @@ VF = ("zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=m
 YEL = (255, 214, 10); RED = (255, 70, 60); WHT = (255, 255, 255)
 # each line is a list of (text, colour); the emotion word is the coloured one
 HOOKS = {
- "A": [[("BROOO.", WHT)], [("$4,226 spent.", WHT)], [("2 leads.", RED)], [("These ads are", WHT)], [("COOKED", YEL)]],                       # shock
+ "A": [[("BROOO.", WHT)], [("$4,118 spent.", WHT)], [("2 leads.", RED)], [("These ads are", WHT)], [("COOKED", YEL)]],                       # shock
  "B": [[("If your agency", WHT)], [("sends you", WHT)], [("THIS report,", YEL)], [("FIRE THEM", RED)]],                                      # anger / warning
- "C": [[("Would you pay", WHT)], [("$2,113", RED)], [("for ONE lead?", WHT)], [("Check your ads", YEL)], [("right now", YEL)]],             # fear / curiosity
+ "C": [[("Would you pay", WHT)], [("$2,059", RED)], [("for ONE lead?", WHT)], [("Check your ads", YEL)], [("right now", YEL)]],             # fear / curiosity
+ "D": [[("This epoxy company", WHT)], [("just sent me this", WHT)], [("and asked if it was", WHT)], [("good", YEL), ("for his", WHT)], [("first ad", WHT), ("\U0001F62D\u270C\uFE0F", WHT)]],
+ "E": [[("Epoxy company", WHT)], [("just sent me this.", WHT)], [("Wrap it up bro", RED), ("\U0001F62D", WHT)], [("Just let me", YEL)], [("run them", YEL)]],
 }
+EMO = "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf"
+def is_emoji(t): return any(ord(c) > 0x2000 for c in t)
+def emoji_img(t, size):
+    f = ImageFont.truetype(EMO, 109); out = []
+    for ch in t:
+        if ch == "\uFE0F": continue
+        e = Image.new("RGBA", (136, 128), (0, 0, 0, 0)); ImageDraw.Draw(e).text((0, 0), ch, font=f, embedded_color=True)
+        e = e.crop(e.getbbox()); k = size / e.height; out.append(e.resize((int(e.width * k), size), Image.LANCZOS))
+    im = Image.new("RGBA", (sum(o.width for o in out) + 6 * (len(out) - 1), size), (0, 0, 0, 0)); x = 0
+    for o in out: im.alpha_composite(o, (x, 0)); x += o.width + 6
+    return im
 F = "/usr/share/fonts/opentype/inter/Inter-Black.otf"
 def hook_img(hk):
     lines = HOOKS[hk]; size = 78 if len(lines) >= 5 else 90; f = ImageFont.truetype(F, size); lh = int(size * 1.12); st = 9
-    im = Image.new("RGBA", (W, lh * len(lines) + 40), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    im = Image.new("RGBA", (W, lh * len(lines) + 40), (0, 0, 0, 0)); d = ImageDraw.Draw(im); sp = d.textlength(" ", font=f)
     for i, parts in enumerate(lines):
-        txt = " ".join(p[0] for p in parts); x = (W - d.textlength(txt, font=f)) / 2
-        for t, col in parts:
-            d.text((x, 14 + i * lh), t, font=f, fill=col, stroke_width=st, stroke_fill=(0, 0, 0)); x += d.textlength(t + " ", font=f)
+        ws = [emoji_img(t, int(size * 0.95)).width if is_emoji(t) else d.textlength(t, font=f) for t, _ in parts]
+        x = (W - (sum(ws) + sp * (len(parts) - 1))) / 2
+        for (t, col), w in zip(parts, ws):
+            if is_emoji(t): im.alpha_composite(emoji_img(t, int(size * 0.95)), (int(x), 14 + i * lh + int(size * 0.14)))
+            else: d.text((x, 14 + i * lh), t, font=f, fill=col, stroke_width=st, stroke_fill=(0, 0, 0))
+            x += w + sp
     return im
 def overlay(hk, t=99):
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); h = hook_img(hk)
     ov.alpha_composite(h, (0, 270))                                  # above the head, under Instagram's top bar
-    c = Image.open(CARD).convert("RGBA"); cw = 500; c = c.resize((cw, int(c.height * cw / c.width)), Image.LANCZOS)
-    ov.alpha_composite(c, (80, 1590 - c.height))                     # lower left, over the shirt, inside the safe area
+    c = Image.open(CARD).convert("RGBA"); cw = 620; c = c.resize((cw, int(c.height * cw / c.width)), Image.LANCZOS)
+    ov.alpha_composite(c, (900 - cw, 1590 - c.height))               # big, right side, clear of Instagram's buttons and caption area
     return ov
 def frame_at(t):
     p = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{T0 + t:.3f}", "-i", SRC, "-frames:v", "1", "-vf", VF, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
