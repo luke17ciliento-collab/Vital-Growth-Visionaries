@@ -45,7 +45,7 @@ def overlay(hk, t=99):
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); h = hook_img(hk)
     ov.alpha_composite(h, (0, 270))                                  # above the head, under Instagram's top bar
     c = Image.open(CARD).convert("RGBA"); cw = 760; c = c.resize((cw, int(c.height * cw / c.width)), Image.LANCZOS)
-    ov.alpha_composite(c, (900 - cw, 1590 - c.height))               # big, right side, clear of Instagram's buttons and caption area
+    ov.alpha_composite(c, (1000 - cw, 1590 - c.height))               # big, right side, clear of Instagram's buttons and caption area
     return ov
 def frame_at(t):
     p = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{T0 + t:.3f}", "-i", SRC, "-frames:v", "1", "-vf", VF, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
