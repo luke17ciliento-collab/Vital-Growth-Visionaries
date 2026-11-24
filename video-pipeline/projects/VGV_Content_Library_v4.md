@@ -74,9 +74,9 @@ Picture it. It's 8pm. The husband has three painting quotes open on his phone. H
 
 You didn't lose that on price. You lost it because you showed up as a stranger, and a stranger only has one thing to compare: the number. Nobody at that table knows why your prep, your paint or your crew is worth more.
 
-Two fixes. The second one is the one that closes, so stay for it.
+Two fixes. The second one is the one that closes.
 
-Fix one. The second somebody books, they get a two-minute video from you, automatically. Who you are, what happens at the walkthrough, how to prep the rooms, and to have both decision-makers home. Then the three mistakes people make hiring a painter: the cheapest bid usually means skipped prep, no written scope means change-order surprises, and nobody asked for proof of insurance. Now every other quote gets graded against your standard before you even pull up.
+Fix one. The second somebody books, they get a two-minute video from you, automatically. Who you are, what happens at the walkthrough, and what to do before you get there: prep the rooms and have both decision-makers home. Then the three mistakes people make hiring a painter: the cheapest bid usually means skipped prep, no written scope means change-order surprises, and nobody asked for proof of insurance. Now every other quote gets graded against your standard before you even pull up.
 
 But that only gets you in the door.
 
@@ -108,9 +108,9 @@ Picture it. A guy messages four detailers the same line: 'how much for a ceramic
 
 You didn't lose that on price. You lost it because you showed up as a stranger, and a stranger only has one thing to compare: the number. To him a ceramic coat is a ceramic coat. He has no idea your correction step exists.
 
-Two fixes. The second one is the one that closes, so stay for it.
+Two fixes. The second one is the one that closes.
 
-Fix one. The second somebody books, they get a two-minute video from you, automatically. Who you are, what happens at the appointment, how to prep the vehicle, and what to pull out of it. Then the three mistakes people make hiring a detailer: chasing the cheapest 'ceramic' that's really a spray sealant, never asking about paint correction, and no before-and-after documentation. Now every other quote gets graded against your standard before you even pull up.
+Fix one. The second somebody books, they get a two-minute video from you, automatically. Who you are, what happens at the appointment, and what to do before you get there: empty the vehicle and point out any problem spots. Then the three mistakes people make hiring a detailer: chasing the cheapest 'ceramic' that's really a spray sealant, never asking about paint correction, and no before-and-after documentation. Now every other quote gets graded against your standard before you even pull up.
 
 But that only gets you in the door.
 
@@ -142,9 +142,9 @@ Picture it. You measured the garage on Tuesday. Thursday night the husband forwa
 
 You didn't lose that on price. You lost it because you showed up as a stranger, and a stranger only has one thing to compare: the number. She doesn't know the difference between a real polyaspartic system and a roll-on kit. Nobody told her.
 
-Two fixes. The second one is the one that closes, so stay for it.
+Two fixes. The second one is the one that closes.
 
-Fix one. The second somebody books, they get a two-minute video from you, automatically. Who you are, what happens at the visit, to clear what they can off the floor, and to have both decision-makers home. Then the three mistakes people make hiring an epoxy company: taking the cheapest quote that's a single-layer big-box kit, never asking about the grind and prep, and no warranty in writing. Now every other quote gets graded against your standard before you even pull up.
+Fix one. The second somebody books, they get a two-minute video from you, automatically. Who you are, what happens at the visit, and what to do before you get there: clear what they can off the floor and have both decision-makers home. Then the three mistakes people make hiring an epoxy company: taking the cheapest quote that's a single-layer big-box kit, never asking about the grind and prep, and no warranty in writing. Now every other quote gets graded against your standard before you even pull up.
 
 But that only gets you in the door.
 
@@ -176,9 +176,9 @@ Picture it. The AC died in July. Three companies came out in two days. Friday ni
 
 You didn't lose that on price. You lost it because you showed up as a stranger, and a stranger only has one thing to compare: the number. He doesn't know a two-stage from a builder-grade single, or why install quality decides the next fifteen years.
 
-Two fixes. The second one is the one that closes, so stay for it.
+Two fixes. The second one is the one that closes.
 
-Fix one. The second somebody books, they get a two-minute video from you, automatically. Who you are, what happens at the visit, where to find the current system info, and to have both decision-makers home. Then the three mistakes people make hiring an HVAC company: buying on price and getting a builder-grade unit that costs more to run, skipping the load calc so the system is mis-sized, and no labor warranty. Now every other quote gets graded against your standard before you even pull up.
+Fix one. The second somebody books, they get a two-minute video from you, automatically. Who you are, what happens at the visit, and what to do before you get there: find the current system info and have both decision-makers home. Then the three mistakes people make hiring an HVAC company: buying on price and getting a builder-grade unit that costs more to run, skipping the load calc so the system is mis-sized, and no labor warranty. Now every other quote gets graded against your standard before you even pull up.
 
 But that only gets you in the door.
 
@@ -210,9 +210,9 @@ Picture it. Two quotes for a panel upgrade. One is 2,800, permitted and inspecte
 
 You didn't lose that on price. You lost it because you showed up as a stranger, and a stranger only has one thing to compare: the number. Neither of them knows what a failed inspection or a denied insurance claim costs.
 
-Two fixes. The second one is the one that closes, so stay for it.
+Two fixes. The second one is the one that closes.
 
-Fix one. The second somebody books, they get a two-minute video from you, automatically. Who you are, what happens at the visit, where their panel is, and to have both decision-makers home. Then the three mistakes people make hiring an electrician: going cheapest and getting unpermitted work that fails inspection or an insurance claim, never checking the license, and no clear written scope. Now every other quote gets graded against your standard before you even pull up.
+Fix one. The second somebody books, they get a two-minute video from you, automatically. Who you are, what happens at the visit, and what to do before you get there: know where the panel is and have both decision-makers home. Then the three mistakes people make hiring an electrician: going cheapest and getting unpermitted work that fails inspection or an insurance claim, never checking the license, and no clear written scope. Now every other quote gets graded against your standard before you even pull up.
 
 But that only gets you in the door.
 
@@ -244,9 +244,9 @@ Picture it. Three bids for the kitchen. 48, 61 and 74 thousand. The wife asks, '
 
 You didn't lose that on price. You lost it because you showed up as a stranger, and a stranger only has one thing to compare: the number. They can't see that the low bid left out half the scope. On paper it's just three numbers.
 
-Two fixes. The second one is the one that closes, so stay for it.
+Two fixes. The second one is the one that closes.
 
-Fix one. The second somebody books, they get a two-minute video from you, automatically. Who you are, what happens at the consultation, to gather inspiration photos and must-haves, and to have both decision-makers there. Then the three mistakes people make hiring a contractor: picking the cheapest bid that's missing half the scope and turns into change orders, never checking license and insurance, and no written timeline. Now every other quote gets graded against your standard before you even pull up.
+Fix one. The second somebody books, they get a two-minute video from you, automatically. Who you are, what happens at the consultation, and what to do before you get there: gather inspiration photos and must-haves and have both decision-makers there. Then the three mistakes people make hiring a contractor: picking the cheapest bid that's missing half the scope and turns into change orders, never checking license and insurance, and no written timeline. Now every other quote gets graded against your standard before you even pull up.
 
 But that only gets you in the door.
 
@@ -278,9 +278,9 @@ Picture it. Three roofers were up there this week. Saturday morning the husband 
 
 You didn't lose that on price. You lost it because you showed up as a stranger, and a stranger only has one thing to compare: the number. She has no idea one of those is a full tear-off with new underlayment and one is shingles nailed over a problem.
 
-Two fixes. The second one is the one that closes, so stay for it.
+Two fixes. The second one is the one that closes.
 
-Fix one. The second somebody books, they get a two-minute video from you, automatically. Who you are, what happens at the inspection, to pull the insurance info if it's a claim, and to have both decision-makers home. Then the three mistakes people make hiring a roofer: chasing the cheapest bid that's a layover instead of a tear-off, never verifying the license and manufacturer certification, and no written warranty. Now every other quote gets graded against your standard before you even pull up.
+Fix one. The second somebody books, they get a two-minute video from you, automatically. Who you are, what happens at the inspection, and what to do before you get there: pull the insurance info if it's a claim and have both decision-makers home. Then the three mistakes people make hiring a roofer: chasing the cheapest bid that's a layover instead of a tear-off, never verifying the license and manufacturer certification, and no written warranty. Now every other quote gets graded against your standard before you even pull up.
 
 But that only gets you in the door.
 
@@ -312,9 +312,9 @@ Picture it. Three fence quotes on the fridge. The wife asks, 'why is this one 1,
 
 You didn't lose that on price. You lost it because you showed up as a stranger, and a stranger only has one thing to compare: the number. To them it's the same fence at three prices.
 
-Two fixes. The second one is the one that closes, so stay for it.
+Two fixes. The second one is the one that closes.
 
-Fix one. The second somebody books, they get a two-minute video from you, automatically. Who you are, what happens at the visit, to know the property line and check the HOA rules, and to have both decision-makers home. Then the three mistakes people make hiring a fence company: picking the cheapest quote that skips proper post depth, never checking permits and property lines, and no written warranty. Now every other quote gets graded against your standard before you even pull up.
+Fix one. The second somebody books, they get a two-minute video from you, automatically. Who you are, what happens at the visit, and what to do before you get there: know the property line, check the HOA rules and have both decision-makers home. Then the three mistakes people make hiring a fence company: picking the cheapest quote that skips proper post depth, never checking permits and property lines, and no written warranty. Now every other quote gets graded against your standard before you even pull up.
 
 But that only gets you in the door.
 
