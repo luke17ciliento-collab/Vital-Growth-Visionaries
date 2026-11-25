@@ -156,32 +156,335 @@ _c = {}
 def G(key, fn):
     if key not in _c: _c[key] = fn()
     return _c[key]
-CARD_Y = 640       # empty band between the hook block and the top of his head; one idea at a time
-# (line id, offset into the line, builder, x, y, lives until the end of line id)
-EVENTS = [
- ("01", 0.9, lambda: card([("QUOTE 1", 30, GREY), ("6 ft cedar", 34, INK)], 250), 265, CARD_Y + 30, "03"),
- ("01", 1.2, lambda: card([("QUOTE 2", 30, GREY), ("6 ft cedar", 34, INK)], 250), 540, CARD_Y + 30, "03"),
- ("01", 1.5, lambda: card([("QUOTE 3", 30, GREY), ("6 ft cedar", 34, INK)], 250), 815, CARD_Y + 30, "03"),
- ("01", 4.4, lambda: tag("+$1,800", RED, (255, 255, 255), 40, 14), 815, CARD_Y - 70, "03"),
- ("03", 1.3, lambda: tag('18" posts', INK, (255, 255, 255), 34, 12), 265, CARD_Y - 68, "03"),
- ("06", 0.2, lambda: tag("2 FIXES", (255, 255, 255), INK, 54, 22), 540, CARD_Y, "06"),
- ("07", 0.3, lambda: tag("FIX #1", TEAL, (255, 255, 255), 56, 22), 540, CARD_Y - 62, "09"),
- ("07", 2.2, lambda: card([("Auto pre-visit video", 36, INK), ("2 minutes, sent when they book", 26, GREY)], 600), 540, CARD_Y + 52, "09"),
- ("10", 2.2, lambda: tag("3 MISTAKES", (255, 255, 255), INK, 42, 16), 540, CARD_Y - 96, "13"),
- ("11", 1.2, lambda: row("Cheapest quote, shallow posts", RED), 540, CARD_Y - 30, "13"),
- ("12", 0.2, lambda: row("No permits or property lines", RED), 540, CARD_Y + 34, "13"),
- ("13", 1.6, lambda: row("No written warranty", RED), 540, CARD_Y + 98, "13"),
- ("16", 0.1, lambda: tag("FIX #2", TEAL, (255, 255, 255), 56, 22), 540, CARD_Y - 62, "18"),
- ("16", 3.0, lambda: card([("60-second walkthrough", 36, INK), ("recorded before you leave", 26, GREY)], 600), 540, CARD_Y + 52, "17"),
- ("18", 1.4, lambda: card([("Quote + itemized PDF", 36, INK), ("texted with the video", 26, GREY)], 600), 540, CARD_Y + 52, "18"),
- ("22", 0.9, lambda: card([("Same ad spend", 34, GREY), ("MORE BOOKED JOBS", 46, GREEN)], 560), 540, CARD_Y, "22"),
- ("23", 0.1, lambda: tag('Comment "CLOSE"', TEAL, (255, 255, 255), 62, 28), 540, CARD_Y, "23"),
-]
-def events_at(now):
-    for i, (lid, off, fn, x, y, until) in enumerate(EVENTS):
-        t0 = LINE_T[lid][0] + off
-        if t0 <= now < LINE_T[until][1]: yield i, fn, x, y, now - t0
-def sfx_times(): return [(LINE_T[lid][0] + off, -6) for lid, off, *_ in EVENTS]
+# ---------- motion graphics: one scene per idea, in the empty band above his head ----------
+WHITE = (255, 255, 255); WOOD = (176, 124, 72); SOIL = (120, 92, 66); BLUE = (10, 132, 255); LGREY = (232, 234, 236)
+SFX = []
+def sx(t_, kind, db=-10): SFX.append((t_, kind, db))
+_wt = {}
+def T(lid, word=None, nth=0):
+    if word is None: return LINE_T[lid][0]
+    if lid not in _wt: _wt[lid] = timed_words(lid)
+    return [w for w in _wt[lid] if norm(w[0]) == norm(word)][nth][1]
+def eo(x): x = min(1, max(0, x)); return 1 - (1 - x) ** 3
+def back(x): x = min(1, max(0, x)); c1 = 1.70158; return 1 + (c1 + 1) * (x - 1) ** 3 + c1 * (x - 1) ** 2
+def lerp(a, b, p): return a + (b - a) * p
+def put(ov, im, cx, cy, sc=1.0, al=1.0, rot=0):
+    if al <= 0.02 or sc <= 0.02: return
+    if rot: im = im.rotate(rot, Image.BICUBIC, expand=True)
+    if abs(sc - 1) > 1e-3: im = im.resize((max(1, int(im.width * sc)), max(1, int(im.height * sc))), Image.LANCZOS)
+    if al < 0.99: im = im.copy(); im.putalpha(im.getchannel("A").point(lambda v: int(v * al)))
+    x, y = int(cx - im.width / 2), int(cy - im.height / 2); x0, y0 = max(0, -x), max(0, -y); x1, y1 = min(im.width, W - x), min(im.height, H - y)
+    if x1 <= x0 or y1 <= y0: return
+    ov.alpha_composite(im.crop((x0, y0, x1, y1)), (x + x0, y + y0))
+def popin(ov, im, cx, cy, now, t0, dur=0.24, sc=1.0, rot=0):
+    p = (now - t0) / dur
+    if p >= 0: put(ov, im, cx, cy, sc * (0.55 + 0.45 * back(p)), min(1, p * 3), rot)
+def slide(ov, im, cx, cy, now, t0, dx=0, dy=70, dur=0.28, al=1.0):
+    p = (now - t0) / dur
+    if p >= 0: e = eo(p); put(ov, im, cx + dx * (1 - e), cy + dy * (1 - e), 1.0, min(1, p * 2.5) * al)
+def slam(ov, im, cx, cy, now, t0, dur=0.18, rot=0):
+    p = (now - t0) / dur
+    if p >= 0: put(ov, im, cx, cy, 1 + 1.1 * (1 - eo(p)), min(1, p * 2.5), rot)
+def sh(key, fn): return G(key, lambda: soft_shadow(fn()))
+def panel(w, h, r=20, fill=WHITE, border=None, bw=5):
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im); d.rounded_rectangle([0, 0, w - 1, h - 1], radius=r, fill=fill + (252,), outline=(border + (255,)) if border else None, width=bw if border else 0); return im
+def tx(d, xy, text, size, fill, anchor="la"): d.text(xy, text, font=font(F_BLACK, size), fill=fill, anchor=anchor)
+def ico(kind, frac, col, s=40):
+    frac = round(min(1, max(0, frac)), 1); key = ("ico", kind, frac, col, s)
+    def mk():
+        k = 4; im = Image.new("RGBA", (s * k, s * k), (0, 0, 0, 0)); d = ImageDraw.Draw(im); w = int(s * k * 0.17)
+        paths = {"check": [[(0.16, 0.54), (0.40, 0.78), (0.86, 0.24)]], "x": [[(0.22, 0.22), (0.78, 0.78)], [(0.78, 0.22), (0.22, 0.78)]]}[kind]
+        tot = sum(math.dist(p[i], p[i + 1]) for p in paths for i in range(len(p) - 1)); left = tot * frac
+        for p in paths:
+            for i in range(len(p) - 1):
+                L = math.dist(p[i], p[i + 1]); f = min(1, left / L) if left > 0 else 0; left -= L
+                if f <= 0: continue
+                a = (p[i][0] * s * k, p[i][1] * s * k); b = (lerp(p[i][0], p[i + 1][0], f) * s * k, lerp(p[i][1], p[i + 1][1], f) * s * k)
+                d.line([a, b], fill=col + (255,), width=w)
+                for q in (a, b): d.ellipse([q[0] - w / 2, q[1] - w / 2, q[0] + w / 2, q[1] + w / 2], fill=col + (255,))
+        return im.resize((s, s), Image.LANCZOS)
+    return G(key, mk)
+def rowspr(text, w=660, size=34, tint=LGREY):
+    def mk():
+        im = panel(w, 62, 14); d = ImageDraw.Draw(im); d.ellipse([12, 11, 52, 51], fill=tint); tx(d, (66, 31), text, size, INK, "lm"); return im
+    return sh(("row", text, w, tint), mk)
+def markrow(ov, text, y, now, t0, kind="check", col=TEAL, w=660, shake=False, sc=1.0):
+    if now < t0: return
+    a = now - t0; dx = 9 * math.sin(a * 60) * max(0, 1 - a / 0.3) if shake else 0; p = eo(a / 0.26)
+    put(ov, rowspr(text, w), 540 - 90 * (1 - p) + dx, y, sc, min(1, a / 0.1))
+    f = (a - 0.14) / 0.18
+    if f > 0: put(ov, ico(kind, f, col, 34), 540 - w / 2 * sc + 32 * sc - 90 * (1 - p) + dx, y, sc)
+def rows3(ov, now, items, kind="check", col=TEAL, ys=(545, 613, 681)):
+    for (text, t0), y in zip(items, ys): markrow(ov, text, y, now, t0, kind, col)
+def rows_sfx(items, kind="tick"):
+    for i, (_, t0) in enumerate(items): sx(t0, "whoosh", -22); sx(t0 + 0.16, kind, -12)
+def head(ov, text, col, fg, now, t0, y=462, size=50):
+    slam(ov, sh(("head", text, col), lambda: tag(text, col, fg, size, 20)), 540, y, now, t0)
+
+# 01-02: three quotes on the fridge, the third one is $1,800 more
+def qcard(n, hot, hl):
+    im = panel(256, 124, 18, WHITE, RED if hot else None); d = ImageDraw.Draw(im); tx(d, (128, 34), f"QUOTE {n}", 28, GREY, "mm")
+    f = font(F_BLACK, 36); tw = d.textlength("6 ft cedar", font=f)
+    if hl > 0: d.rounded_rectangle([128 - tw / 2 - 8, 60, 128 - tw / 2 - 8 + (tw + 16) * hl, 104], radius=6, fill=POP)
+    d.text((128, 82), "6 ft cedar", font=f, fill=INK, anchor="mm"); return im
+Q0 = T("01", "Three"); QP = T("01", "$1,800"); QH = T("02", "all")
+for i in range(3): sx(Q0 + 0.16 * i, "pop", -12 + i)
+sx(QP, "thud", -9); sx(QP + 0.45, "ding", -15); sx(QH, "swipe", -17)
+def s_quotes(ov, now):
+    for i, x in enumerate((262, 540, 818)):
+        hot = i == 2 and now >= QP; hl = round(eo((now - QH - 0.12 * i) / 0.2), 1) if now >= QH else 0; a = now - QP
+        dx = 11 * math.sin(a * 55) * max(0, 1 - a / 0.35) if hot else 0
+        slide(ov, sh(("q", i, hot, hl), lambda: qcard(i + 1, hot, hl)), x + dx, 660, now, Q0 + 0.16 * i)
+    if now >= QP:
+        v = int(round(1800 * eo((now - QP) / 0.45), -1)); popin(ov, sh(("qp", v), lambda: tag(f"+${v:,}", RED, WHITE, 50, 16)), 818, 548, now, QP)
+
+# 03: posts only 18 inches deep, and nobody at the table knows
+P0 = T("03", "posts"); P1 = T("03", "18"); PL = P1 + 0.9
+sx(T("03") + 0.15, "whoosh", -20); sx(PL, "thud", -11)
+for i in range(6): sx(P1 + 0.07 * i, "key", -16)
+def s_post(ov, now):
+    t0 = T("03") + 0.15
+    if now < t0: return
+    w, h = 600, 330; im = panel(w, h, 22).copy(); d = ImageDraw.Draw(im); gy = 196; px = 250
+    d.rounded_rectangle([14, gy, w - 15, h - 15], radius=12, fill=(205, 184, 160)); d.line([14, gy, w - 15, gy], fill=(70, 120, 60), width=7)
+    tx(d, (28, 22), "POST DEPTH", 26, GREY)
+    dep = eo((now - P0) / 0.5); ang = math.radians(9 * eo((now - PL) / 0.5)); ub = 84 * dep
+    def R(x, y): return (px + (x - px) * math.cos(ang) - (y - gy - ub) * math.sin(ang), gy + ub + (x - px) * math.sin(ang) + (y - gy - ub) * math.cos(ang))
+    d.polygon([R(px - 20, 44), R(px + 20, 44), R(px + 20, gy + ub), R(px - 20, gy + ub)], fill=WOOD, outline=(110, 74, 40))
+    for k in (-1, 1):       # rails and next pickets, so it reads as a fence
+        d.polygon([R(px + k * 20, 80), R(px + k * 200, 80), R(px + k * 200, 100), R(px + k * 20, 100)], fill=(196, 146, 94)); d.polygon([R(px + k * 20, 150), R(px + k * 200, 150), R(px + k * 200, 170), R(px + k * 20, 170)], fill=(196, 146, 94))
+    if now >= P1:
+        n = int(round(18 * eo((now - P1) / 0.42))); bx = px + 60; by = gy + 84 * eo((now - P1) / 0.42)
+        d.line([bx, gy + 4, bx, by], fill=RED, width=6); d.line([bx - 12, gy + 4, bx + 12, gy + 4], fill=RED, width=6); d.line([bx - 12, by, bx + 12, by], fill=RED, width=6)
+        tx(d, (bx + 26, gy + 46), f'{n} in.', 54, RED, "lm"); tx(d, (bx + 190, gy + 50), "deep", 34, INK, "lm")
+    slide(ov, soft_shadow(im), 540, 598, now, t0)
+
+# 04: not price. Stranger. And a stranger can only compare the price
+S_P = T("04", "price."); S_S = T("04", "stranger."); S_C = T("04", "one"); S_P2 = T("04", "price.", 1)
+sx(S_P - 0.1, "pop", -11); sx(S_P + 0.3, "swipe", -13); sx(S_S, "thud", -8); sx(S_C, "whoosh", -20); sx(S_P2, "ding", -14)
+def s_stranger(ov, now):
+    if now < S_C:
+        p = eo((now - S_S) / 0.25) if now >= S_S else 0
+        pr = sh("pr", lambda: tag("PRICE", WHITE, INK, 92, 26)); cx, cy, sc = 540, lerp(600, 482, p), lerp(1, 0.5, p)
+        popin(ov, pr, cx, cy, now, S_P - 0.1, sc=sc)
+        f = eo((now - S_P - 0.3) / 0.16)
+        if f > 0:
+            hw = pr.width * sc * 0.5 - 30 * sc; d = ImageDraw.Draw(ov); d.line([cx - hw, cy + 6 * sc, cx - hw + 2 * hw * f, cy - 6 * sc], fill=RED + (255,), width=max(4, int(14 * sc)))
+        slam(ov, sh("st", lambda: tag("STRANGER", RED, WHITE, 92, 26)), 540, 630, now, S_S, rot=-3)
+    else:
+        def mk():
+            im = panel(700, 220, 22); d = ImageDraw.Draw(im); tx(d, (350, 52), "the only thing a stranger can compare", 30, GREY, "mm"); return im
+        slide(ov, sh("cmp", mk), 540, 600, now, S_C)
+        if now >= S_P2:
+            f = eo((now - S_P2) / 0.2); d = ImageDraw.Draw(ov); d.rounded_rectangle([340, 590, 340 + 400 * f, 690], radius=10, fill=POP + (255,))
+            popin(ov, G("tp", lambda: neon_text("THE PRICE", 84, INK, False, 0)), 540, 640, now, S_P2)
+
+# 05: to them it's the same fence at three prices
+def fcard(price):
+    im = panel(256, 250, 18); d = ImageDraw.Draw(im)
+    for k in range(6):
+        x = 38 + k * 32; d.polygon([(x, 70), (x + 12, 48), (x + 24, 70), (x + 24, 150), (x, 150)], fill=WOOD)
+    d.rectangle([30, 84, 226, 96], fill=(196, 146, 94)); d.rectangle([30, 124, 226, 136], fill=(196, 146, 94))
+    if price: d.rounded_rectangle([58, 172, 198, 232], radius=12, fill=INK); tx(d, (128, 202), price, 44, WHITE, "mm")
+    return im
+F0 = T("05"); F1 = T("05", "different")
+for i in range(3): sx(F0 + 0.14 * i, "pop", -13); sx(F1 + 0.2 * i, "tick", -11 + i)
+def s_same(ov, now):
+    for i, x in enumerate((262, 540, 818)):
+        pr = ("$", "$$", "$$$")[i] if now >= F1 + 0.2 * i else ""
+        im = sh(("f", pr), lambda: fcard(pr)); a = now - (F1 + 0.2 * i); sc = 1 + 0.08 * max(0, 1 - a / 0.15) if a >= 0 else 1
+        p = (now - F0 - 0.14 * i) / 0.24
+        if p >= 0: put(ov, im, x, 600, sc * (0.55 + 0.45 * back(p)), min(1, p * 3))
+    for x in (401, 679): popin(ov, G("eq", lambda: neon_text("=", 70, WHITE, False, 6)), x, 560, now, T("05", "same"))
+
+# 06: two fixes, the second one closes
+X0 = T("06", "two"); X1 = T("06", "second"); X2 = T("06", "closes.")
+sx(X0, "pop", -11); sx(X0 + 0.14, "pop", -10); sx(X1, "whoosh", -18); sx(X2, "ding", -13)
+def s_two(ov, now):
+    hot = now >= X1; a = now - X1
+    popin(ov, sh("f1", lambda: tag("FIX 1", WHITE, INK, 66, 24)), 370, 570, now, X0)
+    if hot: put(ov, sh("f2h", lambda: tag("FIX 2", TEAL, WHITE, 66, 24)), 710, 570, 1 + 0.14 * eo(a / 0.2))
+    else: popin(ov, sh("f2", lambda: tag("FIX 2", WHITE, INK, 66, 24)), 710, 570, now, X0 + 0.14)
+    popin(ov, sh("cl", lambda: tag("this one closes the job", INK, WHITE, 36, 14)), 710, 690, now, X2)
+
+# 07-09: fix 1, the automatic pre-visit video
+A0 = T("07", "fix"); A1 = T("07", "books,"); A2 = T("07", "two-minute"); A3 = T("07", "Automatically.")
+R8 = [("Who you are", T("08", "Who")), ("What happens at the visit", T("08", "what")), ("What to do before I get there", T("08", "what", 1))]
+R9 = [("Know the property lines", T("09", "know")), ("Check the HOA rules", T("09", "check")), ("Both decision-makers home", T("09", "both"))]
+sx(A0, "thud", -9); sx(A1, "bloop", -13); sx(A2, "whoosh", -18); sx(A3, "ding", -12); rows_sfx(R8); rows_sfx(R9)
+def vidcard(title, sub, prog, col=WHITE, fg=INK, w=620):
+    im = panel(w, 132, 20, col); d = ImageDraw.Draw(im); d.rounded_rectangle([14, 14, 176, 118], radius=12, fill=(28, 34, 38)); d.polygon([(80, 44), (80, 88), (116, 66)], fill=WHITE)
+    tx(d, (196, 42), title, 34, fg, "lm"); tx(d, (196, 80), sub, 24, GREY if col == WHITE else (225, 235, 255), "lm")
+    d.rounded_rectangle([196, 102, w - 22, 110], radius=4, fill=(205, 208, 212)); d.rounded_rectangle([196, 102, 196 + (w - 218) * max(0.02, prog), 110], radius=4, fill=TEAL if col == WHITE else WHITE); return im
+def s_fix1(ov, now):
+    head(ov, "FIX #1", TEAL, WHITE, now, A0)
+    if now < T("08"):
+        def mk():
+            im = panel(620, 76, 16); d = ImageDraw.Draw(im); d.ellipse([16, 16, 60, 60], fill=TEAL); im.alpha_composite(ico("check", 1, WHITE, 30), (23, 23)); tx(d, (76, 38), "Estimate booked", 34, INK, "lm"); return im
+        slide(ov, sh("bk", mk), 540, 556, now, A1, dx=120, dy=0)
+        if now >= A2: pr = round(min(1, (now - A2) / 2.2), 2); slide(ov, soft_shadow(vidcard("Video from you", "2:00  ·  before the visit", pr)), 540, 672, now, A2)
+        popin(ov, sh("auto", lambda: tag("SENT AUTOMATICALLY", POP, INK, 30, 12)), 760, 600, now, A3, rot=4)
+    elif now < T("09"): rows3(ov, now, R8)
+    else: rows3(ov, now, R9)
+
+# 10-13: the three mistakes
+M0 = T("10", "show"); M1 = T("10", "three")
+R3 = [("Cheapest quote, shallow posts", T("11", "cheapest")), ("No permits or property lines", T("12", "Never")), ("No written warranty", T("13", "no"))]
+sx(M0, "pop", -12); sx(M1, "thud", -10); rows_sfx(R3[:2], "scratch"); sx(R3[2][1], "whoosh", -20); sx(R3[2][1] + 0.16, "thud", -8)
+def s_mistakes(ov, now):
+    if now < M0: return
+    if now < M1: popin(ov, sh("showthem", lambda: tag("SHOW THEM", WHITE, INK, 50, 20)), 540, 462, now, M0)
+    else:
+        n = sum(now >= t0 + 0.16 for _, t0 in R3)
+        def mk():
+            im = tag("3 MISTAKES", WHITE, INK, 50, 20); out = Image.new("RGBA", (im.width + 150, im.height), (0, 0, 0, 0)); d = ImageDraw.Draw(out)
+            d.rounded_rectangle([0, 0, out.width - 1, out.height - 1], radius=8, fill=WHITE + (255,)); out.alpha_composite(im, (0, 0))
+            for k in range(3): d.ellipse([im.width + 4 + k * 44, im.height / 2 - 15, im.width + 34 + k * 44, im.height / 2 + 15], fill=RED if k < n else LGREY)
+            return out
+        slam(ov, sh(("m3", n), mk), 540, 462, now, M1)
+    for i, ((text, t0), y) in enumerate(zip(R3, (545, 613, 681))): markrow(ov, text, y, now, t0, "x", RED, shake=i == 2, sc=1.06 if i == 2 else 1.0)
+
+# 14: every other quote gets graded against your standard
+G0 = T("14", "every"); G1 = T("14", "graded"); G2 = T("14", "before")
+sx(G0, "whoosh", -18); sx(G2, "ding", -12)
+for r in range(3): sx(G0 + 0.3 + 0.13 * r, "tick", -13); sx(G1 + 0.13 * r, "scratch", -15); sx(G1 + 0.5 + 0.13 * r, "scratch", -15)
+def s_grade(ov, now):
+    if now < G0: return
+    w, h = 800, 310; im = panel(w, h, 22).copy(); d = ImageDraw.Draw(im); cols = (410, 560, 712)
+    tx(d, (30, 40), "THE STANDARD", 28, GREY, "lm")
+    for x, t_, c in zip(cols, ("YOU", "QUOTE 2", "QUOTE 3"), (TEAL, GREY, GREY)): tx(d, (x, 40), t_, 26, c, "mm")
+    for r, lab in enumerate(("Post depth", "Permits checked", "Written warranty")):
+        y = 104 + r * 70; d.line([24, y - 35, w - 24, y - 35], fill=LGREY, width=3); tx(d, (30, y), lab, 34, INK, "lm")
+        f = (now - G0 - 0.3 - 0.13 * r) / 0.18
+        if f > 0: im.alpha_composite(ico("check", f, TEAL, 44), (cols[0] - 22, y - 22))
+        for c, tq in ((1, G1), (2, G1 + 0.5)):
+            f = (now - tq - 0.13 * r) / 0.16
+            if f > 0: im.alpha_composite(ico("x", f, RED, 40), (cols[c] - 20, y - 20))
+    slide(ov, soft_shadow(im), 540, 612, now, G0)
+    popin(ov, sh("bef", lambda: tag("BEFORE YOU SHOW UP", POP, INK, 30, 12)), 760, 440, now, G2, rot=3)
+
+# 15: fix 1 gets you in the door, fix 2 closes
+D0 = T("15"); D1 = LINE_T["15"][1]
+sx(D0 + 0.1, "whoosh", -18); sx(D0 + 0.3, "rise", -17); sx(D1 - 0.25, "pop", -10)
+def s_door(ov, now):
+    w, h = 760, 190; im = panel(w, h, 22).copy(); d = ImageDraw.Draw(im); f = min(1, max(0, (now - D0 - 0.3) / max(0.3, D1 - D0 - 0.55)))
+    d.line([150, 70, w - 150, 70], fill=LGREY, width=12); d.line([150, 70, 150 + (w - 300) * f, 70], fill=TEAL, width=12)
+    d.ellipse([112, 32, 188, 108], fill=TEAL); im.alpha_composite(ico("check", 1, WHITE, 48), (126, 46))
+    on = f >= 1; rr = 38 + (6 * math.sin((now - D1) * 20) if on else 0); d.ellipse([w - 150 - rr, 70 - rr, w - 150 + rr, 70 + rr], fill=TEAL if on else WHITE, outline=TEAL, width=7); tx(d, (w - 150, 70), "2", 44, WHITE if on else TEAL, "mm")
+    tx(d, (150, 146), "FIX 1: in the door", 30, GREY, "mm"); tx(d, (w - 150, 146), "FIX 2: closes it", 30, INK, "mm")
+    slide(ov, soft_shadow(im), 540, 590, now, D0 + 0.1)
+
+# 16-18: fix 2, the 60-second walkthrough texted with an itemized PDF
+B0 = T("16", "Fix"); B1 = T("16", "phone"); B2 = T("16", "record"); B3 = T("18", "text"); B4 = T("18", "itemized")
+R17 = [("Where the gate goes, and why", T("17", "gate")), ("The materials I'd use", T("17", "materials")), ("Exactly what's in your price", T("17", "exactly"))]
+sx(B0, "thud", -9); sx(B1, "whoosh", -18); sx(B2, "beep", -15); rows_sfx(R17); sx(B3, "bloop", -12); sx(B4, "bloop", -11); sx(B4 + 0.5, "ding", -15)
+for i in range(10): sx(B2 + 0.12 + 0.1 * i, "key", -19)
+def s_fix2(ov, now):
+    head(ov, "FIX #2", TEAL, WHITE, now, B0)
+    if now < T("17"):
+        if now < B1: return
+        w, h = 620, 200; im = panel(w, h, 22, (28, 34, 38)).copy(); d = ImageDraw.Draw(im)
+        for (x, y, sx_, sy) in ((20, 20, 1, 1), (w - 20, 20, -1, 1), (20, h - 20, 1, -1), (w - 20, h - 20, -1, -1)): d.line([x, y, x + 44 * sx_, y], fill=WHITE, width=6); d.line([x, y, x, y + 44 * sy], fill=WHITE, width=6)
+        rec = now >= B2; sec = int(60 * min(1, (now - B2 - 0.1) / 1.1)) if rec else 0
+        if rec and int((now - B2) * 4) % 2 == 0: d.ellipse([56, 50, 88, 82], fill=(255, 59, 48))
+        tx(d, (104, 66), "REC", 34, WHITE if rec else GREY, "lm"); tx(d, (w - 56, 66), f"0:{sec:02d}" if sec < 60 else "1:00", 54, WHITE, "rm")
+        tx(d, (w / 2, 142), "60-second walkthrough", 38, POP if sec >= 60 else WHITE, "mm")
+        slide(ov, soft_shadow(im), 540, 640, now, B1)
+    elif now < T("18"): rows3(ov, now, R17)
+    else:
+        if now >= B3: slide(ov, sh("mv", lambda: vidcard("Your walkthrough", "0:60  ·  video", 0.0, BLUE, WHITE, 560)), 600, 580, now, B3)
+        def mk():
+            im = panel(560, 96, 20, BLUE); d = ImageDraw.Draw(im); d.rounded_rectangle([18, 14, 78, 82], radius=8, fill=WHITE); tx(d, (48, 48), "PDF", 22, RED, "mm"); tx(d, (96, 36), "Itemized quote.pdf", 34, WHITE, "lm"); tx(d, (96, 70), "every line priced", 24, (225, 235, 255), "lm"); return im
+        slide(ov, sh("pdf", mk), 600, 706, now, B4)
+
+# 19: the person who wasn't home asks why you're more, and your video answers
+C0 = T("19", "person"); C1 = T("19", "'why"); C2 = T("19", "Then"); C3 = T("19", "Not")
+sx(C0, "bloop", -14); sx(C1, "bloop", -11); sx(C2, "whoosh", -18); sx(C2 + 0.25, "bloop", -11); sx(C3, "ding", -12)
+def s_asks(ov, now):
+    if now < C0: return
+    if now < C1:
+        im = panel(170, 84, 40, LGREY).copy(); d = ImageDraw.Draw(im)
+        for k in range(3): o = 7 * math.sin((now - C0) * 9 - k * 0.9); d.ellipse([44 + k * 34, 34 - o, 62 + k * 34, 52 - o], fill=GREY)
+        slide(ov, soft_shadow(im), 220, 490, now, C0)
+    else:
+        def mk():
+            im = panel(480, 92, 40, LGREY); tx(ImageDraw.Draw(im), (240, 46), "Why are they more?", 40, INK, "mm"); return im
+        popin(ov, sh("why", mk), 370, 490, now, C1)
+    if now >= C2:
+        pr = round(min(1, (now - C2) / 2.4), 2); slide(ov, soft_shadow(vidcard("Your walkthrough", "answers for you", pr, BLUE, WHITE, 560)), 660, 612, now, C2 + 0.2)
+    popin(ov, sh("ya", lambda: tag("YOU answer. Not your price.", POP, INK, 30, 12)), 330, 722, now, C3, rot=-2)
+
+# 20-22: already paying for the leads, so closing more of them is the cheapest growth
+E0 = T("20", "already"); E1 = T("21", "closing"); E2 = T("21", "cheapest"); E3 = T("22", "same"); E4 = T("22", "way")
+sx(E0, "pop", -11); sx(T("21"), "whoosh", -18); sx(E2, "ding", -12); sx(T("22") + 0.05, "whoosh", -18); sx(E4, "rise", -14); sx(E4 + 0.75, "ding", -10)
+for k in range(3): sx(E1 + 0.3 * k, "tick", -12 + k)
+def s_growth(ov, now):
+    if now < T("21"):
+        def mk():
+            im = panel(640, 110, 20); d = ImageDraw.Draw(im); d.ellipse([22, 25, 82, 85], fill=TEAL); im.alpha_composite(ico("check", 1, WHITE, 40), (32, 35)); tx(d, (104, 38), "LEADS", 28, GREY, "lm"); tx(d, (104, 74), "Already paid for", 40, INK, "lm"); return im
+        popin(ov, sh("paid", mk), 540, 590, now, E0)
+    elif now < T("22"):
+        n = 2 + sum(now >= E1 + 0.3 * k for k in range(3))
+        def mk():
+            im = panel(800, 250, 22); d = ImageDraw.Draw(im); tx(d, (400, 40), "ESTIMATES YOU ALREADY RAN", 28, GREY, "mm")
+            for k in range(8):
+                x = 52 + k * 90; on = k < n; d.rounded_rectangle([x, 76, x + 66, 160], radius=8, fill=TEAL if on else LGREY)
+                for j in range(3): d.line([x + 12, 96 + j * 16, x + 54, 96 + j * 16], fill=WHITE if on else (190, 194, 198), width=5)
+                if on: im.alpha_composite(ico("check", 1, WHITE, 26), (x + 20, 134 - 4))
+            tx(d, (400, 206), "more booked, same leads" if n > 2 else "booked", 36, INK, "mm"); return im
+        slide(ov, sh(("est", n), mk), 540, 590, now, T("21"))
+        popin(ov, sh("cg", lambda: tag("CHEAPEST GROWTH THERE IS", POP, INK, 32, 12)), 720, 452, now, E2, rot=3)
+    else:
+        w, h = 780, 270; im = panel(w, h, 22).copy(); d = ImageDraw.Draw(im); g = eo((now - E4) / 0.75) if now >= E4 else 0
+        tx(d, (34, 50), "AD SPEND", 30, GREY, "lm"); d.rounded_rectangle([34, 76, 34 + 330, 122], radius=10, fill=(150, 156, 162)); tx(d, (34 + 350, 99), "same", 34, GREY, "lm")
+        tx(d, (34, 164), "BOOKED JOBS", 30, GREEN, "lm"); bw = 330 + 350 * g; d.rounded_rectangle([34, 190, 34 + bw, 236], radius=10, fill=GREEN)
+        if g > 0.05: ax = 34 + bw - 34; d.polygon([(ax, 201), (ax + 20, 213), (ax, 225)], fill=WHITE)
+        slide(ov, soft_shadow(im), 540, 590, now, T("22") + 0.05)
+
+# 23: comment CLOSE
+K0 = T("23"); K1 = T("23", "both")
+for i in range(5): sx(K0 + 0.12 + 0.09 * i, "key", -11)
+sx(K0 + 0.75, "bloop", -11); sx(K1, "pop", -11); sx(K1 + 0.14, "pop", -10)
+def s_close(ov, now):
+    n = int(min(5, max(0, (now - K0 - 0.12) / 0.09 + 1))) if now >= K0 + 0.12 else 0; sent = now >= K0 + 0.75
+    w, h = 800, 120; im = panel(w, h, 60).copy(); d = ImageDraw.Draw(im); d.ellipse([18, 18, 102, 102], fill=LGREY); d.ellipse([44, 34, 76, 66], fill=GREY); d.pieslice([30, 68, 90, 128], 180, 360, fill=GREY)
+    f = font(F_BLACK, 56); s_ = "CLOSE"[:n]; d.text((126, 60), s_, font=f, fill=INK, anchor="lm"); cx = 126 + d.textlength(s_, font=f) + 6
+    if not sent and int(now * 3) % 2 == 0: d.line([cx, 30, cx, 90], fill=TEAL, width=5)
+    if n == 0: tx(d, (126, 60), "Add a comment...", 36, (170, 174, 178), "lm")
+    r = 40 + (5 * math.sin((now - K0) * 14) if n == 5 and not sent else 0); d.ellipse([w - 62 - r, 60 - r, w - 62 + r, 60 + r], fill=TEAL if n == 5 else LGREY); d.polygon([(w - 62, 38), (w - 82, 66), (w - 68, 66), (w - 68, 84), (w - 56, 84), (w - 56, 66), (w - 42, 66)], fill=WHITE)
+    slide(ov, soft_shadow(im), 540, 560, now, K0 - 0.05, dur=0.2)
+    for i, x in enumerate((380, 700)):
+        def mk(i=i):
+            im = panel(290, 84, 16); d = ImageDraw.Draw(im); d.rounded_rectangle([16, 14, 60, 70], radius=6, fill=TEAL)
+            for j in range(3): d.line([24, 28 + j * 14, 52, 28 + j * 14], fill=WHITE, width=4)
+            tx(d, (76, 42), f"Script {i + 1}", 38, INK, "lm"); return im
+        popin(ov, sh(("scr", i), mk), x, 700, now, K1 + 0.14 * i)
+
+SCENES = [("01", "02", s_quotes), ("03", "03", s_post), ("04", "04", s_stranger), ("05", "05", s_same), ("06", "06", s_two), ("07", "09", s_fix1), ("10", "13", s_mistakes),
+          ("14", "14", s_grade), ("15", "15", s_door), ("16", "18", s_fix2), ("19", "19", s_asks), ("20", "22", s_growth), ("23", "23", s_close)]
+HOOK_END = LINE_T[ORDER[0]][1]
+def draw_scenes(ov, now):
+    for a, b, fn in SCENES:
+        if LINE_T[a][0] <= now < LINE_T[b][1]: fn(ov, now)
+
+def synth(kind, sr=48000):
+    rng = np.random.default_rng(7)
+    def t(dur): return np.arange(int(dur * sr)) / sr
+    def band(n, lo, hi):
+        sp = np.fft.rfft(rng.standard_normal(n)); fr = np.fft.rfftfreq(n, 1 / sr); sp[(fr < lo) | (fr > hi)] = 0; x = np.fft.irfft(sp, n); return x / np.abs(x).max()
+    def chirp(tt, f0, f1): return np.sin(2 * np.pi * np.cumsum(np.linspace(f0, f1, len(tt))) / sr)
+    if kind == "tick": tt = t(0.05); s = band(len(tt), 2500, 9000) * np.exp(-tt / 0.0025) + 0.5 * np.sin(2 * np.pi * 900 * tt) * np.exp(-tt / 0.006)
+    elif kind == "key": tt = t(0.035); s = band(len(tt), 3000, 10000) * np.exp(-tt / 0.002) + 0.3 * np.sin(2 * np.pi * 1500 * tt) * np.exp(-tt / 0.004)
+    elif kind == "pop": tt = t(0.11); s = chirp(tt, 780, 300) * np.exp(-tt / 0.028)
+    elif kind == "bloop": tt = t(0.14); s = chirp(tt, 520, 1040) * np.exp(-tt / 0.05) * np.minimum(1, tt / 0.004)
+    elif kind == "whoosh": tt = t(0.3); s = band(len(tt), 500, 4500) * np.sin(np.pi * tt / 0.3) ** 2
+    elif kind == "swipe": tt = t(0.2); s = band(len(tt), 1800, 7000) * np.sin(np.pi * tt / 0.2) ** 2
+    elif kind == "scratch": tt = t(0.13); s = band(len(tt), 1500, 6000) * np.sin(np.pi * tt / 0.13) * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 70 * tt)))
+    elif kind == "thud": tt = t(0.28); s = chirp(tt, 95, 42) * np.exp(-tt / 0.07) + 0.25 * band(len(tt), 800, 4000) * np.exp(-tt / 0.004)
+    elif kind == "ding": tt = t(0.7); s = (np.sin(2 * np.pi * 1318.5 * tt) + 0.5 * np.sin(2 * np.pi * 1975.5 * tt) + 0.25 * np.sin(2 * np.pi * 2637 * tt)) * np.exp(-tt / 0.16) * np.minimum(1, tt / 0.003)
+    elif kind == "beep": tt = t(0.09); s = np.sin(2 * np.pi * 1000 * tt) * np.minimum(1, tt / 0.005) * np.minimum(1, (0.09 - tt) / 0.01)
+    elif kind == "rise": tt = t(0.75); s = (chirp(tt, 260, 880) + 0.4 * band(len(tt), 1000, 5000)) * (tt / 0.75) ** 1.5 * np.minimum(1, (0.75 - tt) / 0.02)
+    return (s / np.abs(s).max()).astype(np.float32)
 
 # ---------- picture ----------
 def cover(im, w, h):
@@ -222,8 +525,10 @@ def place(fg, al, lid):
 def compose(frame, now):
     im = Image.fromarray(frame).convert("RGBA"); ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); nb = neon_block()
     sh = Image.new("RGBA", (W, 560), (0, 0, 0, 0)); arr = (np.clip(1 - np.arange(560) / 560, 0, 1) ** 1.4 * 190).astype(np.uint8); sh.putalpha(Image.fromarray(np.repeat(arr[:, None], W, 1))); ov.alpha_composite(sh, (0, 0))
-    ov.alpha_composite(nb, (0, SAFE_T))
-    for i, fn, x, y, age in events_at(now): pop(ov, G(i, fn), x, y, age)
+    k = 1 - 0.26 * eo((now - HOOK_END) / 0.3)       # the hook shrinks into a title band once it has been said
+    if k < 0.999: nb = nb.resize((int(nb.width * k), int(nb.height * k)), Image.LANCZOS)
+    ov.alpha_composite(nb, ((W - nb.width) // 2, SAFE_T))
+    draw_scenes(ov, now)
     kcap(ov, now); im.alpha_composite(ov); return im.convert("RGB")
 
 def click(sr=48000):
@@ -250,8 +555,10 @@ if MODE == "render":
     for lid, k, a, b, t0, n in SEGS:
         raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{a:.3f}", "-t", f"{n / FPS:.3f}", "-i", SRC, "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"], capture_output=True).stdout
         x = np.frombuffer(raw, np.float32).copy(); fl = int(0.012 * sr); x[:fl] *= np.linspace(0, 1, fl); x[-fl:] *= np.linspace(1, 0, fl); i0 = int(t0 * sr); voice[i0:i0 + len(x)] += x
-    sfx = np.zeros_like(voice); ck = click()
-    for t_, db in sfx_times(): i0 = int(t_ * sr); sfx[i0:i0 + len(ck)] += ck * 10 ** (db / 20) * 0.5
+    sfx = np.zeros_like(voice); bank = {}
+    for t_, kind, db in SFX + [(HOOK_END, "whoosh", -18)]:
+        if kind not in bank: bank[kind] = synth(kind)
+        i0 = max(0, int(t_ * sr)); x = bank[kind][:len(sfx) - i0]; sfx[i0:i0 + len(x)] += x * 10 ** (db / 20) * float(os.environ.get("SFXGAIN", "1"))
     mix = np.clip(voice + sfx, -1, 1)[:int(TOTAL * sr)]; wav = OUT + ".wav"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", wav], input=mix.astype(np.float32).tobytes(), check=True)
     enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", wav, "-map", "0:v", "-map", "1:a",
