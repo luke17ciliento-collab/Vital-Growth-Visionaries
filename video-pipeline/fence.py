@@ -17,11 +17,13 @@ CUT = {x["id"]: x for x in json.load(open(f"{S}/out/cut.json"))}
 # spoken hook + neon text hook per trial version
 VERS = {"A": ("H3", ("FENCE COMPANIES:", "YOUR QUOTE", "LOSES AT THE KITCHEN TABLE", (255, 36, 36))),      # warning
         "B": ("H1", ("FENCE COMPANIES:", "MORE FENCES", "SAME AD SPEND", (46, 232, 106))),               # result
-        "C": ("H2", ("FENCE COMPANIES:", "18-INCH POSTS", "WHY DID THAT GUY WIN?", (255, 214, 10)))}      # curiosity
+        "C": ("H2", ("FENCE COMPANIES:", "18-INCH POSTS", "WHY DID THAT GUY WIN?", (255, 214, 10))),      # curiosity
+        "D": ("H4", ("FENCE COMPANIES:", "2 THINGS", "TO NEVER LOSE TO THE CHEAPEST QUOTE", (24, 187, 166)))}      # owner's off-script opener
 BODY = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23"]
 ORDER = [VERS[HOOK][0]] + BODY
 CAP = {   # clean caption text per line (what's said, tidied)
  "H0": "These two things are what holds back 99% of fencing companies. If I owned a fencing company in 2026 going into 2027, this is exactly what I would do.",
+ "H4": "These two things are what holds back fencing companies. If I owned a fencing company in 2026 going into 2027, this is exactly what I would do.",
  "H1": "You didn't lose that fence job to another fence company. You lost at the kitchen table that you weren't even sitting at.",
  "H2": "Why do homeowners pick the fence that's going to be leaning in two winters?",
  "H3": "Fence company owners: if your estimate ends with 'I'll shoot you over a quote', you already lost that job.",
