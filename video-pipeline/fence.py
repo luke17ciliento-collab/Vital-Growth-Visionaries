@@ -53,16 +53,18 @@ CAP = {   # clean caption text per line (what's said, tidied)
 }
 
 # ---------- timeline: every chunk of every line, back to back ----------
+TRIM = json.load(open(f"{S}/out/trim.json")) if os.path.exists(f"{S}/out/trim.json") else {}
 SEGS = []; LINE_T = {}; t = 0.0      # SEGS: (line, k, a, b, t0, n)
 for li, lid in enumerate(ORDER):
     LINE_T[lid] = [t, None]
-    for k, (a, b) in enumerate(CUT[lid]["chunks"]):
-        n = round((b - a) * FPS); SEGS.append((lid, k, a, b, t, n)); t += n / FPS
+    for k, (a, b) in enumerate(CUT[lid]["chunks"]):      # TRIM drops dead air at either end of a chunk; i0 = frames skipped in its matte file
+        ta, tb = TRIM.get(f"{lid}_{k}", (0, 0)); i0 = round(ta * FPS); a = a + i0 / FPS; b = b - tb
+        n = round((b - a) * FPS); SEGS.append((lid, k, a, b, t, n, i0)); t += n / FPS
     LINE_T[lid][1] = t
 TOTAL = t
 def out_time(lid, raw):      # raw clip time -> output time
     segs = [s for s in SEGS if s[0] == lid]
-    for (_, k, a, b, t0, n) in segs:
+    for (_, k, a, b, t0, n, _i) in segs:
         if raw <= b: return t0 + min(max(raw - a, 0), n / FPS)
     return segs[-1][4] + segs[-1][5] / FPS
 def font(p, s): return ImageFont.truetype(p, s)
@@ -342,7 +344,7 @@ def s_mistakes(ov, now):
             for k in range(3): d.ellipse([im.width + 4 + k * 44, im.height / 2 - 15, im.width + 34 + k * 44, im.height / 2 + 15], fill=RED if k < n else LGREY)
             return out
         slam(ov, sh(("m3", n), mk), 540, 462, now, M1)
-    for i, ((text, t0), y) in enumerate(zip(R3, (545, 613, 681))): markrow(ov, text, y, now, t0, "x", RED, shake=i == 2, sc=1.06 if i == 2 else 1.0)
+    for i, ((text, t0), y) in enumerate(zip(R3, (545, 613, 681))): markrow(ov, text, y, now, t0, "x", RED, shake=i == 2)
 
 # 14: every other quote gets graded against your standard
 G0 = T("14", "every"); G1 = T("14", "graded"); G2 = T("14", "before")
@@ -514,7 +516,13 @@ def read_alpha(lid, k, i0, n):
     p = subprocess.run(["ffmpeg", "-v", "error", "-i", f, "-vf", f"select='gte(n\\,{i0})'", "-frames:v", str(n), "-vsync", "0", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True)
     x = np.frombuffer(p.stdout, np.uint8).reshape(-1, H, W)
     return x if len(x) >= n else np.concatenate([x] + [x[-1:]] * (n - len(x)))
+def deredden(rgb):      # owner: "make me look less red". Pull strong reds back toward a normal skin tone, leave everything else alone
+    lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32); a = lab[..., 1] - 128; ex = np.maximum(a - 9, 0) * (lab[..., 2] > 122)
+    lab[..., 1] -= ex * REDK; lab[..., 2] += ex * REDK * 0.30; lab[..., 0] += ex * REDK * 0.25
+    return cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB)
+REDK = float(os.environ.get("REDK", "0.55"))
 def place(fg, al, lid):
+    fg = deredden(fg)
     """cut-out speaker over the backdrop; alternate lines punch in 8% around the face (face-locked jump cuts)"""
     z = 1.08 if ORDER.index(lid) % 2 else 1.0; z *= 1 + PUNCH; s_ = BASE; k = s_ * z      # shrink toward the bottom centre, then punch in around the face
     M = np.float32([[k, 0, z * (W / 2) * (1 - s_) + FACE[0] * (1 - z)], [0, k, z * H * (1 - s_) + FACE[1] * (1 - z)]])
@@ -531,13 +539,15 @@ def compose(frame, now):
     draw_scenes(ov, now)
     kcap(ov, now); im.alpha_composite(ov); return im.convert("RGB")
 
+# voice clean-up: rumble out, light noise reduction, less boxiness, more presence and air, de-ess, even out the level
+VOICE_FX = "highpass=f=85,afftdn=nr=8:nf=-50,equalizer=f=280:t=q:w=1.1:g=-3,equalizer=f=3800:t=q:w=1.0:g=3,highshelf=f=9000:g=2.5,deesser=i=0.35,acompressor=threshold=-21dB:ratio=3.2:attack=6:release=110:makeup=4,alimiter=limit=0.9"
 def click(sr=48000):
     t_ = np.arange(int(0.05 * sr)) / sr; nz = np.random.default_rng(3).standard_normal(len(t_)); sp = np.fft.rfft(nz); fr = np.fft.rfftfreq(len(t_), 1 / sr); sp[(fr < 2500) | (fr > 9000)] = 0; nz = np.fft.irfft(sp, len(t_))
     s = nz / np.abs(nz).max() * np.exp(-t_ / 0.0025) + 0.5 * np.sin(2 * np.pi * 900 * t_) * np.exp(-t_ / 0.006); return s / np.abs(s).max()
 
 def frame_at(now):
-    lid, k, a, b, t0, n = max((s for s in SEGS if s[4] <= now + 1e-6), key=lambda s: s[4]); i = min(int(round((now - t0) * FPS)), n - 1)
-    fg = read_fg(a + i / FPS, 1)[0]; al = read_alpha(lid, k, i, 1); al = al[0] if al is not None else matte_one(fg)
+    lid, k, a, b, t0, n, i0 = max((s for s in SEGS if s[4] <= now + 1e-6), key=lambda s: s[4]); i = min(int(round((now - t0) * FPS)), n - 1)
+    fg = read_fg(a + i / FPS, 1)[0]; al = read_alpha(lid, k, i0 + i, 1); al = al[0] if al is not None else matte_one(fg)
     return compose(place(fg, al, lid), now)
 
 if MODE == "stills":
@@ -552,19 +562,21 @@ if MODE == "cover":
     im.alpha_composite(ov); im.convert("RGB").save(sys.argv[2], quality=95)
 if MODE == "render":
     OUT = sys.argv[2]; sr = 48000; voice = np.zeros(int(TOTAL * sr) + sr, np.float32)
-    for lid, k, a, b, t0, n in SEGS:
+    for lid, k, a, b, t0, n, i0 in SEGS:
         raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{a:.3f}", "-t", f"{n / FPS:.3f}", "-i", SRC, "-vn", "-ac", "1", "-ar", str(sr), "-f", "f32le", "-"], capture_output=True).stdout
         x = np.frombuffer(raw, np.float32).copy(); fl = int(0.012 * sr); x[:fl] *= np.linspace(0, 1, fl); x[-fl:] *= np.linspace(1, 0, fl); i0 = int(t0 * sr); voice[i0:i0 + len(x)] += x
     sfx = np.zeros_like(voice); bank = {}
     for t_, kind, db in SFX + [(HOOK_END, "whoosh", -18)]:
         if kind not in bank: bank[kind] = synth(kind)
         i0 = max(0, int(t_ * sr)); x = bank[kind][:len(sfx) - i0]; sfx[i0:i0 + len(x)] += x * 10 ** (db / 20) * float(os.environ.get("SFXGAIN", "1"))
+    voice = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", "-af", VOICE_FX, "-f", "f32le", "-"], input=voice.tobytes(), capture_output=True).stdout, np.float32)
+    voice = np.pad(voice, (0, max(0, len(sfx) - len(voice))))[:len(sfx)]
     mix = np.clip(voice + sfx, -1, 1)[:int(TOTAL * sr)]; wav = OUT + ".wav"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", wav], input=mix.astype(np.float32).tobytes(), check=True)
     enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", wav, "-map", "0:v", "-map", "1:a",
                             "-c:v", "libx264", "-preset", "veryfast", "-qp", "0", "-pix_fmt", "yuv444p", "-c:a", "pcm_s16le", "-shortest", OUT], stdin=subprocess.PIPE); m = 0
-    for lid, k, a, b, t0, n in SEGS:
-        fg = read_fg(a, n); al = read_alpha(lid, k, 0, n); assert al is not None, f"matte missing for {lid}_{k}"
+    for lid, k, a, b, t0, n, i0 in SEGS:
+        fg = read_fg(a, n); al = read_alpha(lid, k, i0, n); assert al is not None, f"matte missing for {lid}_{k}"
         for i in range(n): enc.stdin.write(compose(place(fg[i], al[i], lid), m / FPS).tobytes()); m += 1
         print(lid, k, m, flush=True)
     enc.stdin.close(); enc.wait(); print("done", m, round(TOTAL, 2))
