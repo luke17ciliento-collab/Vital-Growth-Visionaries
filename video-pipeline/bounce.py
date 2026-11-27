@@ -12,21 +12,21 @@ RUN = 11.0; HOLD = 1.3; RESET = 0.9; END = 3.6; TOTAL = RUN + HOLD + (RESET + 0.
 LOGO = Image.open(f"{R}/brand/vgv_logo.png").convert("RGB"); DEEP = (10, 142, 137); PAPER = (253, 253, 251)
 GOAL = 60                   # px above the baseline
 ROWS = [  # label, sub, baseline y, bounce list builder
- ("Ads only", "stop paying, it stops", 640, 400),
- ("Word of mouth only", "works, but slow", 1000, 760),
+ ("Ads only", "steady, but it never builds", 640, 400),
+ ("Word of mouth only", "feast or famine", 1000, 760),
  ("Ads + a follow-up system", "every lead gets chased", 1550, 1100)]
 SPEND = [0.0, 0.36, 0.72]   # where "+ $" lands, as a share of the run
 def arcs(row):
     """list of (u0, u1, height px) across u in 0..1"""
     out = []
-    if row == 0:
-        for i, s in enumerate(SPEND):
-            e = SPEND[i + 1] if i + 1 < len(SPEND) else 1.0; u = s
-            for h, w in ((GOAL * 0.93, 0.115), (GOAL * 0.45, 0.075), (GOAL * 0.16, 0.045)):
-                if u + w <= e: out.append((u, u + w, h)); u += w
-    elif row == 1:
-        n = 14; u = 0
-        for i in range(n): w = 1 / n; out.append((u, u + w, 8 + (GOAL * 1.12 - 8) * (i / (n - 2)) ** 1.6 if i < n - 1 else GOAL * 0.9)); u += w
+    if row == 0:        # ads: the same bounce every time. Consistent, but it never builds
+        n = 11
+        for i in range(n): out.append((i / n, (i + 1) / n, GOAL * 0.72))
+    elif row == 1:      # word of mouth: feast or famine. Big spikes, then long stretches of nothing
+        G_ = GOAL; u = 0
+        for w, h in ((.07, 1.7 * G_), (.05, .5 * G_), (.04, .15 * G_), (.10, 0), (.05, .3 * G_), (.08, 0), (.09, 2.0 * G_), (.06, .9 * G_), (.04, .2 * G_), (.12, 0), (.04, .25 * G_), (.06, 0), (.08, 1.5 * G_), (.05, .4 * G_)):
+            if h: out.append((u, u + w, h))
+            u += w
     else:
         n = 17; ws = [0.75 + 0.9 * (i / (n - 1)) for i in range(n)]; tot = sum(ws); u = 0
         for i in range(n): w = ws[i] / tot; out.append((u, u + w, 13.3 * (1.0 + i * 0.16) ** 2.55)); u += w
@@ -40,7 +40,7 @@ def flag_u(row):          # first moment the ball touches the goal line
     for a, b, h in ARCS[row]:
         if h >= GOAL: p = 0.5 - 0.5 * math.sqrt(1 - GOAL / h); return a + p * (b - a), (a + b) / 2, h
     return None
-FLAGS = [flag_u(i) for i in range(3)]
+FLAGS = [None, None, flag_u(2)]      # only the row that reaches the goal and stays there gets the flag
 def bounces():            # (time, row, strength) for the tick sound
     return [(a * RUN, r, min(1, h / 200)) for r in range(3) for a, b, h in ARCS[r] if a > 0] + []
 def font(p, s): return ImageFont.truetype(p, s * K)
