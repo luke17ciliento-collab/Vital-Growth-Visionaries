@@ -1,0 +1,89 @@
+"""Bouncing-ball growth chart reel (moves like the firstprinciples 'paid vs organic' reference, our own content).
+usage: bounce.py stills <t,...> <out.jpg> | render <out.mkv>"""
+import sys, os, math, subprocess
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); W, H, FPS, K = 1080, 1920, 30, 2
+SERIF = f"{R}/fonts/InstrumentSerif.ttf"; SANS = f"{R}/fonts/Montserrat-600.ttf"
+BG = (7, 74, 72); INKW = (255, 255, 255); SOFT = (190, 226, 222); POP = (255, 214, 10); LEAF = (120, 214, 122)
+X0, X1 = 80, 900            # ball travel, inside Instagram's safe area beside the buttons
+RUN = 11.0; HOLD = 1.2; END = 2.6; TOTAL = RUN + HOLD + END
+GOAL = 60                   # px above the baseline
+ROWS = [  # label, sub, baseline y, bounce list builder
+ ("Ads only", "stop paying, it stops", 640, 400),
+ ("Word of mouth only", "works, but slow", 1000, 760),
+ ("Ads + a follow-up system", "every lead gets chased", 1550, 1100)]
+SPEND = [0.0, 0.36, 0.72]   # where "+ $" lands, as a share of the run
+def arcs(row):
+    """list of (u0, u1, height px) across u in 0..1"""
+    out = []
+    if row == 0:
+        for i, s in enumerate(SPEND):
+            e = SPEND[i + 1] if i + 1 < len(SPEND) else 1.0; u = s
+            for h, w in ((GOAL * 0.93, 0.115), (GOAL * 0.45, 0.075), (GOAL * 0.16, 0.045)):
+                if u + w <= e: out.append((u, u + w, h)); u += w
+    elif row == 1:
+        n = 14; u = 0
+        for i in range(n): w = 1 / n; out.append((u, u + w, 8 + (GOAL * 1.12 - 8) * (i / (n - 2)) ** 1.6 if i < n - 1 else GOAL * 0.9)); u += w
+    else:
+        n = 17; ws = [0.75 + 0.9 * (i / (n - 1)) for i in range(n)]; tot = sum(ws); u = 0
+        for i in range(n): w = ws[i] / tot; out.append((u, u + w, 13.3 * (1.0 + i * 0.16) ** 2.55)); u += w
+    return out
+ARCS = [arcs(i) for i in range(3)]
+def ball(row, u):
+    for a, b, h in ARCS[row]:
+        if a <= u < b: p = (u - a) / (b - a); return h * 4 * p * (1 - p)
+    return 0.0
+def flag_u(row):          # first moment the ball touches the goal line
+    for a, b, h in ARCS[row]:
+        if h >= GOAL: p = 0.5 - 0.5 * math.sqrt(1 - GOAL / h); return a + p * (b - a), (a + b) / 2, h
+    return None
+FLAGS = [flag_u(i) for i in range(3)]
+def bounces():            # (time, row, strength) for the tick sound
+    return [(a * RUN, r, min(1, h / 200)) for r in range(3) for a, b, h in ARCS[r] if a > 0] + []
+def font(p, s): return ImageFont.truetype(p, s * K)
+def eo(x): x = min(1, max(0, x)); return 1 - (1 - x) ** 3
+def frame(t):
+    im = Image.new("RGB", (W * K, H * K), BG); d = ImageDraw.Draw(im, "RGBA"); u = min(1.0, t / RUN)
+    endp = eo((t - RUN - HOLD) / 0.5)
+    if endp < 1:
+        a0 = int(255 * eo(t / 0.4)); d.text((W * K / 2, 295 * K), "Why ads alone don't grow a contractor", font=font(SANS, 38), fill=SOFT + (a0,), anchor="mm")
+        for r, (lab, sub, by, ly) in enumerate(ROWS):
+            d.text((W * K / 2, ly * K), lab, font=font(SERIF, 78), fill=INKW + (255,), anchor="mm")
+            d.line([0, by * K, W * K, by * K], fill=INKW + (255,), width=3 * K // 2)
+            gy = (by - GOAL) * K
+            for x in range(0, W, 22): d.line([x * K, gy, (x + 11) * K, gy], fill=INKW + (120,), width=K)
+            d.text((X0 * K, gy - 8 * K), "goal", font=font(SERIF, 26), fill=INKW + (200,), anchor="ls")
+            if r != 1:
+                for s in SPEND:
+                    if u >= s: d.text(((X0 + (X1 - X0) * s) * K, (by + 30) * K), "+ $", font=font(SERIF, 30), fill=POP + (255,), anchor="lm")
+            n = int(u * 900) + 1; pts = [((X0 + (X1 - X0) * (i / 900)) * K, (by - ball(r, i / 900)) * K) for i in range(n)]
+            if len(pts) > 1: d.line(pts, fill=INKW + (255,), width=3 * K, joint="curve")
+            f = FLAGS[r]
+            if f and u >= f[0]:
+                fx = (X0 + (X1 - X0) * f[1]) * K; fy = (by - max(GOAL, f[2] if r == 1 else GOAL)) * K; g = eo((u - f[0]) * RUN / 0.25); top = fy - 44 * K * g
+                d.line([fx, fy, fx, top], fill=INKW + (255,), width=2 * K); d.polygon([(fx, top), (fx + 30 * K * g, top + 9 * K), (fx, top + 18 * K)], fill=LEAF + (255,))
+            bx = (X0 + (X1 - X0) * u) * K; byy = (by - ball(r, min(u, 0.9999))) * K; rr = 13 * K
+            d.ellipse([bx - rr, byy - rr - 2 * K, bx + rr, byy + rr - 2 * K], fill=INKW + (255,))
+            if u >= 1 and r != 1 or (r == 1 and u >= 1):
+                a1 = int(255 * eo((t - RUN) / 0.4)); d.text((W * K / 2, (ly + 62) * K), sub, font=font(SANS, 32), fill=(POP if r == 2 else SOFT) + (a1,), anchor="mm")
+    if endp > 0:
+        ov = Image.new("RGBA", im.size, BG + (int(255 * endp),)); dd = ImageDraw.Draw(ov); a2 = int(255 * eo((t - RUN - HOLD - 0.3) / 0.5))
+        dd.text((W * K / 2, 820 * K), "Ads bring the leads.", font=font(SERIF, 84), fill=INKW + (a2,), anchor="mm"); dd.text((W * K / 2, 930 * K), "Follow-up books the jobs.", font=font(SERIF, 84), fill=POP + (a2,), anchor="mm")
+        dd.text((W * K / 2, 1090 * K), "VITAL GROWTH VISIONARIES", font=font(SANS, 30), fill=SOFT + (a2,), anchor="mm")
+        im = Image.alpha_composite(im.convert("RGBA"), ov).convert("RGB")
+    return im.resize((W, H), Image.LANCZOS)
+MODE = sys.argv[1]
+if MODE == "stills":
+    ts = [float(x) for x in sys.argv[2].split(",")]; ims = [frame(t).resize((360, 640), Image.LANCZOS) for t in ts]
+    sh = Image.new("RGB", (360 * len(ims), 690), (250, 250, 250)); d = ImageDraw.Draw(sh)
+    for i, (im, t) in enumerate(zip(ims, ts)): sh.paste(im, (i * 360, 50)); d.text((i * 360 + 10, 8), f"{i + 1}  {t:.1f}s", font=ImageFont.truetype(SANS, 28), fill=(12, 16, 18))
+    sh.save(sys.argv[3], quality=90)
+if MODE == "render":
+    OUT = sys.argv[2]; sr = 48000; a = np.zeros(int(TOTAL * sr), np.float32); tt = np.arange(int(0.06 * sr)) / sr
+    for t0, r, s in bounces():       # soft tick per landing, pitched per row, louder for bigger bounces
+        tk = np.sin(2 * np.pi * (520, 660, 880)[r] * tt) * np.exp(-tt / 0.012) * (0.06 + 0.16 * s); i0 = int(t0 * sr); a[i0:i0 + len(tk)] += tk[:len(a) - i0]
+    wav = OUT + ".wav"; subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "-", wav], input=a.tobytes(), check=True)
+    enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "veryfast", "-qp", "0", "-pix_fmt", "yuv444p", "-c:a", "pcm_s16le", OUT], stdin=subprocess.PIPE)
+    for i in range(int(TOTAL * FPS)): enc.stdin.write(frame(i / FPS).tobytes())
+    enc.stdin.close(); enc.wait(); print("done", TOTAL)
