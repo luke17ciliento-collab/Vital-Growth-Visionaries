@@ -13,7 +13,7 @@ esac
 # NOGRADE=1: keep the variant's speed and punch-in but skip its brightness/warmth change (owner asked for no colour grade).
 [ "${NOGRADE:-0}" = 1 ] && VF=$(echo "$VF" | sed -E 's/,eq=brightness=[0-9.]+//; s/,colorbalance=[^,]*//')
 [ "${NOCROP:-0}" = 1 ] && VF=$(echo "$VF" | sed -E 's/,crop=iw\*0\.9[57]:ih\*0\.9[57],scale=1080:1920:flags=lanczos//')
-ffmpeg -v error -y -ss $SS -i "$M" -vf "$VF,unsharp=5:5:0.35:5:5:0,fps=30,format=yuv420p" -af "$AF,loudnorm=I=-14:TP=-1.0:LRA=9" \
+ffmpeg -v error -y -ss $SS -i "$M" -vf "$VF,unsharp=5:5:0.35:5:5:0,fps=30,format=yuv420p" -af "$AF$( [ "${NOLOUD:-0}" = 1 ] || echo ,loudnorm=I=-14:TP=-1.0:LRA=9)" \
   -c:v libx264 -preset slow -profile:v high -level:v 4.2 -crf 13 -maxrate 20M -bufsize 30M -g 30 -keyint_min 30 -sc_threshold 0 \
   -color_primaries bt709 -color_trc bt709 -colorspace bt709 -color_range tv \
   -c:a aac -b:a 320k -ar 48000 -ac 2 -movflags +faststart "$D" < /dev/null
