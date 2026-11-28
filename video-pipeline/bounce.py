@@ -86,7 +86,7 @@ def frame(t):
         ov = Image.new("RGBA", im.size, PAPER + (int(255 * endp),)); dd = ImageDraw.Draw(ov); te = t - RUN - HOLD
         def a_(t0): return int(255 * eo((te - t0) / 0.45))
         lw = 760 * K; lg = LOGO.resize((lw, int(LOGO.height * lw / LOGO.width)), Image.LANCZOS).convert("RGBA"); lg.putalpha(a_(0.25)); ov.alpha_composite(lg, ((W * K - lw) // 2, 420 * K))
-        dd.text((W * K / 2, 1010 * K), "Ads bring the leads.", font=font(SERIF, 80), fill=(12, 40, 40, a_(0.6)), anchor="mm"); dd.text((W * K / 2, 1110 * K), "Follow-up books the jobs.", font=font(SERIF, 80), fill=DEEP + (a_(0.8),), anchor="mm")
+        dd.text((W * K / 2, 1010 * K), "Ads bring the leads.", font=font(SERIF, 80 if "Serif" in SERIF else 58), fill=(12, 40, 40, a_(0.6)), anchor="mm"); dd.text((W * K / 2, 1110 * K), "Follow-up books the jobs.", font=font(SERIF, 80 if "Serif" in SERIF else 58), fill=DEEP + (a_(0.8),), anchor="mm")
         p = eo((te - 1.3) / 0.3)
         if p > 0:
             f = font(SANS, 44); txt = 'Comment "SYSTEM"'; tw = dd.textlength(txt, font=f); bw = tw + 110 * K; bh = 118 * K; cy = 1310 * K; sc = 0.85 + 0.15 * p
