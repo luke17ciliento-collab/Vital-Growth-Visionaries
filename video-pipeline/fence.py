@@ -82,7 +82,9 @@ def timed_words(lid):
         gap = [k for k in range(len(toks)) if (p is None or k > p) and (q is None or k < q)]; ix = gap.index(i); sp = (b - a) / len(gap)
         times[i] = (a + ix * sp, a + (ix + 1) * sp)
     return [(tok, s, e) for tok, (s, e) in zip(toks, times)]
-F_KCAP = font(F_BLACK, 60)
+# trial variants must not read as duplicates: each can have its own caption face, colour and height, backdrop, speaker size and direction
+CAPCOL = tuple(int(x) for x in os.environ["CAPCOL"].split(",")) if os.environ.get("CAPCOL") else POP
+CAPY = int(os.environ.get("CAPY", "1450")); F_KCAP = font(os.environ.get("CAPFONT") or F_BLACK, int(os.environ.get("CAPSIZE", "60")))
 def chunks(words, maxw=800):
     d = ImageDraw.Draw(Image.new("RGBA", (1, 1))); out, cur = [], []
     for w in words:
@@ -93,7 +95,7 @@ def chunks(words, maxw=800):
     return [(c[0][1], (out[i + 1][0][1] if i + 1 < len(out) else c[-1][2] + 0.3), c) for i, c in enumerate(out)]
 CAPS = [c for lid in ORDER for c in chunks(timed_words(lid))]
 
-def kcap(ov, now, y=1450):
+def kcap(ov, now, y=CAPY):
     for s, e, lit in CAPS:
         if not (s <= now < e): continue
         f = F_KCAP; d = ImageDraw.Draw(Image.new("RGBA", (1, 1))); sp = d.textlength(" ", font=f) + 16
@@ -101,7 +103,7 @@ def kcap(ov, now, y=1450):
         for (t_, a, b), w in zip(lit, ws):
             on = a <= now < b + 0.05; sc = 1.0 + (0.12 * max(0, 1 - (now - a) / 0.12) if on else 0)
             l_, _, r_, _ = f.getbbox(t_, stroke_width=7); lay = Image.new("RGBA", (r_ - l_ + 8, asc + desc + 16), (0, 0, 0, 0))
-            ImageDraw.Draw(lay).text((4 - l_, 8 + asc), t_, font=f, fill=POP if on else (255, 255, 255), stroke_width=7, stroke_fill=(0, 0, 0), anchor="ls")
+            ImageDraw.Draw(lay).text((4 - l_, 8 + asc), t_, font=f, fill=CAPCOL if on else (255, 255, 255), stroke_width=7, stroke_fill=(0, 0, 0), anchor="ls")
             cx = x + (l_ + r_) / 2
             if sc != 1: lay = lay.resize((int(lay.width * sc), int(lay.height * sc)), Image.LANCZOS)
             ov.alpha_composite(lay, (int(cx - lay.width / 2), int(y - lay.height / 2))); x += w + sp
@@ -493,11 +495,13 @@ def cover(im, w, h):
     k = max(w / im.width, h / im.height); im = im.resize((int(im.width * k) + 1, int(im.height * k) + 1), Image.LANCZOS)
     x, y = (im.width - w) // 2, (im.height - h) // 2; return im.crop((x, y, x + w, y + h))
 def backdrop():
-    fs = sorted(glob.glob(f"{S}/bg_ok/*.jpg")); bg = Image.new("RGB", (W, H)); tw, th = W // 2, H // 3
-    for i, f in enumerate(fs[:6]): bg.paste(cover(Image.open(f).convert("RGB"), tw, th), ((i % 2) * tw, (i // 2) * th))
+    fs = sorted(glob.glob(f"{S}/bg_ok/*.jpg")); bg = Image.new("RGB", (W, H)); nc, nr = (int(x) for x in os.environ.get("BGLAYOUT", "2x3").split("x"))
+    if os.environ.get("BGFILES"): fs = [fs[int(i)] for i in os.environ["BGFILES"].split(",")]
+    tw, th = -(-W // nc), -(-H // nr)
+    for i, f in enumerate(fs[:nc * nr]): bg.paste(cover(Image.open(f).convert("RGB"), tw, th), ((i % nc) * tw, (i // nc) * th))
     return np.asarray(ImageEnhance.Brightness(bg).enhance(0.72)).astype(np.float32)
 BG = backdrop()
-BASE = 0.85; FACE = (540, 1050)      # speaker scale, and his face centre after scaling
+BASE = float(os.environ.get("BASE", "0.85")); FACE = (540, int(BASE * 896 + H * (1 - BASE))); MIRROR = os.environ.get("MIRROR") == "1"      # speaker scale, and his face centre after scaling
 def read_fg(a, n):
     p = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{a:.3f}", "-i", SRC, "-frames:v", str(n), "-vf", f"{TONEMAP},scale={W}:{H}:flags=lanczos,fps=30", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True)
     x = np.frombuffer(p.stdout, np.uint8).reshape(-1, H, W, 3)
@@ -523,6 +527,7 @@ def deredden(rgb):      # owner: "make me look less red". Pull strong reds back 
 REDK = float(os.environ.get("REDK", "0.55"))
 def place(fg, al, lid):
     fg = deredden(fg)
+    if MIRROR: fg = fg[:, ::-1].copy(); al = al[:, ::-1].copy()
     """cut-out speaker over the backdrop; alternate lines punch in 8% around the face (face-locked jump cuts)"""
     z = 1.08 if ORDER.index(lid) % 2 else 1.0; z *= 1 + PUNCH; s_ = BASE; k = s_ * z      # shrink toward the bottom centre, then punch in around the face
     M = np.float32([[k, 0, z * (W / 2) * (1 - s_) + FACE[0] * (1 - z)], [0, k, z * H * (1 - s_) + FACE[1] * (1 - z)]])

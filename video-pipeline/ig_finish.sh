@@ -8,6 +8,7 @@ M=$1; D=$2; V=${3:-A}
 case $V in
   A) VF="null"; AF="anull"; SS=0 ;;
   B) VF="setpts=PTS/1.05,crop=iw*0.97:ih*0.97,scale=1080:1920:flags=lanczos,eq=brightness=0.012"; AF="atempo=1.05"; SS=0 ;;
+  T) VF="setpts=PTS/${TEMPO:-1.03}"; AF="atempo=${TEMPO:-1.03}"; SS=0 ;;      # any speed, nothing else (the edit already made the variant different)
   C) VF="setpts=PTS/1.08,crop=iw*0.95:ih*0.95,scale=1080:1920:flags=lanczos,colorbalance=rs=0.03:bs=-0.03"; AF="atempo=1.08"; SS=0.15 ;;
 esac
 # NOGRADE=1: keep the variant's speed and punch-in but skip its brightness/warmth change (owner asked for no colour grade).
