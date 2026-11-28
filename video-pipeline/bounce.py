@@ -4,7 +4,7 @@ import sys, os, math, subprocess
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 R = os.environ.get("VGV_ASSETS") or os.path.dirname(os.path.dirname(os.path.abspath(__file__))); W, H, FPS, K = 1080, 1920, 30, 2
-SERIF = f"{R}/fonts/" + os.environ.get("LFONT", "InstrumentSerif.ttf")      # LFONT: another label typeface for a trial variant; SANS = f"{R}/fonts/Montserrat-600.ttf"
+SERIF = f"{R}/fonts/" + os.environ.get("LFONT", "InstrumentSerif.ttf"); SANS = f"{R}/fonts/Montserrat-600.ttf"
 THEMES = {  # background, ink, soft text, accent, flag
  "teal":  ((7, 74, 72), (255, 255, 255), (190, 226, 222), (255, 214, 10), (120, 214, 122)),
  "black": ((14, 17, 19), (255, 255, 255), (170, 180, 184), (24, 187, 166), (83, 168, 83)),
