@@ -389,7 +389,7 @@ def s_fix2(ov, now):
         if now < B1: return
         w, h = 620, 200; im = panel(w, h, 22, (28, 34, 38)).copy(); d = ImageDraw.Draw(im)
         for (x, y, sx_, sy) in ((20, 20, 1, 1), (w - 20, 20, -1, 1), (20, h - 20, 1, -1), (w - 20, h - 20, -1, -1)): d.line([x, y, x + 44 * sx_, y], fill=WHITE, width=6); d.line([x, y, x, y + 44 * sy], fill=WHITE, width=6)
-        rec = now >= B2; sec = int(60 * min(1, (now - B2 - 0.1) / 1.1)) if rec else 0
+        rec = now >= B2; sec = int(60 * min(1, max(0, (now - B2 - 0.1) / 1.1))) if rec else 0
         if rec and int((now - B2) * 4) % 2 == 0: d.ellipse([56, 50, 88, 82], fill=(255, 59, 48))
         tx(d, (104, 66), "REC", 34, WHITE if rec else GREY, "lm"); tx(d, (w - 56, 66), f"0:{sec:02d}" if sec < 60 else "1:00", 54, WHITE, "rm")
         tx(d, (w / 2, 142), "60-second walkthrough", 38, POP if sec >= 60 else WHITE, "mm")
