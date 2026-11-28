@@ -4,7 +4,7 @@ import sys, os, math, subprocess
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 R = os.environ.get("VGV_ASSETS") or os.path.dirname(os.path.dirname(os.path.abspath(__file__))); W, H, FPS, K = 1080, 1920, 30, 2
-SERIF = f"{R}/fonts/InstrumentSerif.ttf"; SANS = f"{R}/fonts/Montserrat-600.ttf"
+SERIF = f"{R}/fonts/" + os.environ.get("LFONT", "InstrumentSerif.ttf")      # LFONT: another label typeface for a trial variant; SANS = f"{R}/fonts/Montserrat-600.ttf"
 THEMES = {  # background, ink, soft text, accent, flag
  "teal":  ((7, 74, 72), (255, 255, 255), (190, 226, 222), (255, 214, 10), (120, 214, 122)),
  "black": ((14, 17, 19), (255, 255, 255), (170, 180, 184), (24, 187, 166), (83, 168, 83)),
@@ -64,7 +64,7 @@ def frame(t):
         while d.textlength(TITLE, font=font(SANS, tf)) > 900 * K: tf -= 1
         d.text((W * K / 2, 295 * K), TITLE, font=font(SANS, tf), fill=TCOL + (255,), anchor="mm")
         for r, (lab, sub, by, ly) in enumerate(ROWS):
-            d.text((W * K / 2, ly * K), lab, font=font(SERIF, 78), fill=INKW + (255,), anchor="mm")
+            d.text((W * K / 2, ly * K), lab, font=font(SERIF, 78 if "Serif" in SERIF else 58), fill=INKW + (255,), anchor="mm")
             d.line([0, by * K, W * K, by * K], fill=INKW + (255,), width=3 * K // 2)
             gy = (by - GOAL) * K
             for x in range(0, W, 22): d.line([x * K, gy, (x + 11) * K, gy], fill=INKW + (120,), width=K)
