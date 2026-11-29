@@ -10,98 +10,163 @@ LINES=[(0.0,2.2,"Your website only needs three colours.",()),(2.2,5.4,"Charcoal 
  (17.2,21.4,"Add one green. Now the free estimate is the first thing you see.",("green.",)),
  (21.4,27.0,"Sixty percent main colour. Thirty percent second. Ten percent loud, and only on what you want clicked.",()),
  (27.0,30.5,"",())]
-SC=[(0.0,9.0,0,[0.25,2.5,5.8]),(9.0,14.8,1,[None,9.5,11.8]),(14.8,21.4,2,[None,15.3,17.6])]  # scene start,end,example,card times (None = already there)
+SC=[(0.0,9.0,0,[0.25,2.5,5.8]),(9.0,14.8,1,[None,9.6,11.8]),(14.8,21.4,2,[None,15.4,17.6])]  # scene start,end,example,card times (None = already there)
 RC=(21.4,27.0,[21.7,23.4,25.0]); END=27.0; DUR=30.5
-def eo(t): t=min(1,max(0,t)); return 1-(1-t)**3
-def back(t): t=min(1,max(0,t)); c=1.70158; return 1+(c+1)*(t-1)**3+c*(t-1)**2
-def sprite(w_,h_,r,draw,blur=26,a=120,dy=14,pad=60):
+
+def eo(t): t=min(1,max(0,t)); return 1-(1-t)**4
+def io(t): t=min(1,max(0,t)); return t*t*(3-2*t)
+def spring(t,z=5.5,f=7.0):
+    if t<=0: return 0.0
+    return 1-math.exp(-z*t)*math.cos(f*t)
+def lerp(a,b,t): return tuple(x+(y-x)*t for x,y in zip(a,b))
+def sprite(w_,h_,r,draw,blur=30,a=105,dy=18,pad=70):
     im=Image.new("RGBA",(w_+2*pad,h_+2*pad),(0,0,0,0)); s=Image.new("L",im.size,0)
-    ImageDraw.Draw(s).rounded_rectangle((pad,pad+dy,pad+w_,pad+h_+dy),r,fill=a); s=s.filter(ImageFilter.GaussianBlur(blur))
+    ImageDraw.Draw(s).rounded_rectangle((pad+6,pad+dy,pad+w_-6,pad+h_+dy),r,fill=a); s=s.filter(ImageFilter.GaussianBlur(blur))
     im.putalpha(s); top=Image.new("RGBA",im.size,(0,0,0,0)); draw(top,pad); return Image.alpha_composite(im,top)
+def sheen(sz,r,top=46,bot=26):
+    g=np.zeros((sz[1],sz[0],4),np.uint8); y=np.linspace(0,1,sz[1])[:,None]
+    g[...,:3]=np.where(y<0.5,255,0)[...,None]; g[...,3]=np.where(y<0.5,top*(1-y/0.5)**2,bot*((y-0.5)/0.5)**2)
+    im=Image.fromarray(g,"RGBA"); m=w.rr_mask(sz,r); im.putalpha(Image.composite(im.getchannel("A"),Image.new("L",sz,0),m)); return im
 def card_sprite(name,col,pct,full):
     h=226 if full else 84
     def dr(im,p):
-        t=Image.new("RGB",(W,H),(0,0,0)); 
-        # draw with the plan's card() onto a temp canvas, then lift it out with a rounded mask
-        t2=Image.new("RGB",(W,H),col); w.card(t2,400,name,col,pct,full); c=t2.crop((120,400,960,400+h)); im.paste(c,(p,p),w.rr_mask((840,h),36))
+        t2=Image.new("RGB",(W,H),col); w.card(t2,400,name,col,pct,full); c=t2.crop((120,400,960,400+h)).convert("RGBA")
+        c=Image.alpha_composite(c,sheen((840,h),36)); m=w.rr_mask((840,h),36); im.paste(c,(p,p),m)
+        ImageDraw.Draw(im).rounded_rectangle((p,p,p+839,p+h-1),36,outline=(255,255,255,70),width=2)
     return sprite(840,h,36,dr)
-def tile_sprite(t): return sprite(258,380,26,lambda im,p: im.paste(t,(p,p),w.rr_mask((258,380),26)),22,110)
+def tile_sprite(t):
+    def dr(im,p):
+        c=Image.alpha_composite(t.convert("RGBA"),sheen((258,380),26,30,40)); im.paste(c,(p,p),w.rr_mask((258,380),26))
+        ImageDraw.Draw(im).rounded_rectangle((p,p,p+257,p+379),26,outline=(255,255,255,46),width=2)
+    return sprite(258,380,26,dr,24,115,16)
 def put(base,sp,cx,cy,sc=1.0,al=1.0):
-    if al<=0.004: return
-    if abs(sc-1)>0.002: sp=sp.resize((max(2,int(sp.width*sc)),max(2,int(sp.height*sc))),Image.BILINEAR)
-    if al<0.996: sp=sp.copy(); sp.putalpha(sp.getchannel("A").point(lambda v:int(v*al)))
-    base.paste(sp,(int(cx-sp.width/2),int(cy-sp.height/2)),sp)
+    """Sub-pixel placement (affine, bicubic) so slow drifts and settles never step."""
+    if al<=0.004 or sc<=0.01: return
+    w2=sp.width*sc; h2=sp.height*sc; x0=cx-w2/2; y0=cy-h2/2; ix=math.floor(x0); iy=math.floor(y0); fx=x0-ix; fy=y0-iy
+    o=sp.transform((int(math.ceil(w2+fx))+1,int(math.ceil(h2+fy))+1),Image.AFFINE,(1/sc,0,-fx/sc,0,1/sc,-fy/sc),resample=Image.BICUBIC)
+    if al<0.996: o.putalpha(o.getchannel("A").point(lambda v:int(v*al)))
+    base.paste(o,(ix,iy),o)
 A={}
 for e in EX:
     cols=[w.hx(c) if c else w.accent(e["k"]) for _,c in e["cols"]]; ts=w.tiles(e)
-    A[e["k"]]=dict(cols=cols,bg=[w.bg(c) for c in cols],full=[card_sprite(e["cols"][i][0],cols[i],PCT[i],True) for i in range(3)],
+    A[e["k"]]=dict(cols=cols,full=[card_sprite(e["cols"][i][0],cols[i],PCT[i],True) for i in range(3)],
        small=[card_sprite(e["cols"][i][0],cols[i],PCT[i],False) for i in range(3)],on=[tile_sprite(t) for t in ts],off=[tile_sprite(w.mute(t,cols[2],1)) for t in ts])
-RBG=w.bg((46,46,54)); ENDC=w.end()
-def caption(im,now):
+for sc_ in SC:
+    if sc_[3][0] is None: sc_[3][0]=sc_[0]+0.05
+GREY=(46,46,54); XOUT=0.34
+KEYS=[]                     # background colour keyframes: (time, colour, duration)
+for a,b,ei,ct in SC:
+    cs=A[EX[ei]["k"]]["cols"]; KEYS+= [(a-0.2 if a>0 else -9,cs[0],0.6),(ct[1],cs[1],0.8),(ct[2],cs[2],0.8)]
+KEYS+=[(RC[0]-0.2,GREY,0.6)]
+def bgcol(now):
+    c=KEYS[0][1]
+    for t,col,d in KEYS:
+        if now>t: c=lerp(c,col,io((now-t)/d))
+    return c
+gy,gx=np.mgrid[0:120,0:68].astype(np.float32); U=gx/67; V=gy/119
+GRAIN=[np.random.default_rng(i).normal(0,3.2,(H,W,1)).astype(np.float32) for i in range(5)]
+def bgframe(now,glow=0.0,gc=(0,0,0)):
+    col=np.array(bgcol(now),np.float32); l=(col*[.299,.587,.114]).sum()
+    base=col*0.13+5; tint=col*0.93 if l>60 else np.minimum(255,col*2.2+30)
+    def blob(cx,cy,s): return np.exp(-(((U-cx)*0.5625)**2+(V-cy)**2)/(2*s*s))
+    b1=blob(0.5+0.22*math.sin(0.21*now),0.10+0.05*math.cos(0.29*now),0.34)
+    b2=blob(0.92+0.10*math.sin(0.17*now+1),0.96+0.04*math.cos(0.2*now),0.22)
+    satin=0.10*np.sin(7*U+2.2*np.sin(3.1*V+0.45*now)+0.35*now)*b1+0.05*np.sin(11*V-5*U+0.5*now)*b1
+    f=np.clip(b1*1.02+b2*0.32+satin,0,1)[...,None]; out=base+(tint-base)*f
+    if glow>0: out=out+np.array(gc,np.float32)*(glow*0.55*blob(0.5,0.62,0.20))[...,None]
+    return Image.fromarray(np.clip(out,0,255).astype(np.uint8)).resize((W,H),Image.BICUBIC)
+def finish(im,now):
+    a=np.asarray(im.convert("RGB")).astype(np.float32)+GRAIN[int(now*FPS)%5]
+    return Image.fromarray(np.clip(a,0,255).astype(np.uint8))
+CAPF=0.16
+def cap_layer(txt,hi,col):
+    im=Image.new("RGBA",(W,130),(0,0,0,0)); w.cap(ImageDraw.Draw(im),txt,hi,col,y=24); return im
+def chunks():
+    out=[]
     for a,b,txt,hi in LINES:
-        if a<=now<b and txt:
-            ws=txt.split(" "); ch=[]; cur=[]
-            for x in ws:
-                cur.append(x)
-                if len(cur)>=4 or x[-1] in ".,": ch.append(cur); cur=[]
-            if cur: ch.append(cur)
-            tot=sum(len(" ".join(c)) for c in ch); t0=a
-            for c in ch:
-                d_=(b-a)*len(" ".join(c))/tot
-                if t0<=now<t0+d_+1e-6:
-                    return " ".join(c),hi
-                t0+=d_
-    return None,()
+        if not txt: continue
+        ws=txt.split(" "); ch=[]; cur=[]
+        for x in ws:
+            cur.append(x)
+            if len(cur)>=4 or x[-1] in ".,": ch.append(" ".join(cur)); cur=[]
+        if cur: ch.append(" ".join(cur))
+        m=[]
+        for c in ch:
+            if m and len(c.split())==1 and m[-1][-1] not in '.,': m[-1]+=' '+c
+            else: m.append(c)
+        ch=m
+        tot=sum(len(c) for c in ch); t0=a
+        for c in ch: d_=(b-a)*len(c)/tot; out.append((t0,t0+d_,c,hi)); t0+=d_
+    return out
+CH=chunks(); _cl={}
+def caption(im,now,col,y,gal=1.0):
+    for a,b,txt,hi in CH:
+        if a<=now<b:
+            k=(txt,col)
+            if k not in _cl: _cl[k]=cap_layer(txt,hi,col)
+            p=eo((now-a)/CAPF); put(im,_cl[k],540,y+41+(1-p)*14,1,p*gal)
+def ramp_mask(sz,x_screen,front,soft=220):
+    xs=np.arange(sz[0],dtype=np.float32)[None,:]+x_screen; ys=np.arange(sz[1],dtype=np.float32)[:,None]
+    return Image.fromarray((np.clip((front-(xs+ys*0.35))/soft,0,1)*255).astype(np.uint8))
 def scene(now,a,b,ei,ct):
-    e=EX[ei]; R=A[e["k"]]; ct=[a-9 if c is None else c for c in ct]
-    n=sum(1 for c in ct if now>=c); f=eo((now-ct[n-1])/0.5) if n>1 else 1
-    im=R["bg"][n-1].copy() if f>=1 else Image.blend(R["bg"][n-2],R["bg"][n-1],f)
-    fl=eo((now-ct[2])/0.55)   # accent flood into the tiles
+    e=EX[ei]; R=A[e["k"]]; ac=R["cols"][2]
+    x=io((now-(b-XOUT))/XOUT) if b<RC[0]+1 else 0; gal=1-x; gs=1-0.035*x; gdy=-26*x     # exit: everything lifts and fades together
+    fp=(now-ct[2])/0.9; glow=math.sin(math.pi*min(1,max(0,(now-ct[2])/1.6)))**1.5 if now>ct[2] else 0
+    im=bgframe(now,glow*gal,ac).convert("RGB")
+    front=-200+1500*io(fp)
     for j in range(6):
-        t0=a+0.10+j*0.07; p=(now-t0)/0.4
+        t0=a+0.12+j*0.075; p=now-t0
         if p<=0: continue
-        x=120+129+(j%3)*280; y=806+190+(j//3)*396+4*math.sin(now*1.3+j*1.1)
-        sc=0.86+0.14*back(p); bump=1+0.035*math.sin(math.pi*min(1,max(0,(now-ct[2]-j*0.04)/0.4))) if now>=ct[2] else 1
-        if fl<1: put(im,R["off"][j],x,y,sc*bump,eo(p))
-        if fl>0: put(im,R["on"][j],x,y,sc*bump,eo(p)*fl)
+        s=spring(p,6.5,6.0); al=eo(p/0.35)
+        x_=249+(j%3)*280; y_=996+(j//3)*396+3.5*math.sin(now*0.9+j*1.3)+(1-eo(p/0.7))*70
+        bump=1+0.03*math.sin(math.pi*min(1,max(0,(now-ct[2]-0.08-(j%3)*0.07)/0.55))) if now>ct[2] else 1
+        sc=(0.90+0.10*s)*bump*gs
+        if fp<=0: sp=R["off"][j]
+        elif fp>=1: sp=R["on"][j]
+        else:
+            m=ramp_mask(R["on"][j].size,x_-R["on"][j].width/2,front); sp=Image.composite(R["on"][j],R["off"][j],m)
+        put(im,sp,540+(x_-540)*gs,996+(y_-996)*gs+gdy,sc,al*gal)
     for i in range(3):
-        p=(now-ct[i])/0.42
+        p=now-ct[i]
         if p<=0: continue
-        y=280+i*86; nxt=(now-ct[i+1])/0.3 if i<2 else -1; k=eo(nxt)   # k: 0 full -> 1 collapsed
-        off=(1-back(p))*-70; al=eo(p*1.4)
-        if k<1: put(im,R["full"][i],540,y+113+off,1,al*(1 if k<=0 else 1-k))
-        if k>0: put(im,R["small"][i],540,y+42,1,k)
-    return im,R["cols"][2]
+        y=280+i*86; k=io((now-ct[i+1])/0.4) if i<2 else 0
+        s=spring(p,6.0,5.5); off=(1-s)*-56; al=eo(p/0.3); sc=(0.94+0.06*s)*gs
+        if k<1: put(im,R["full"][i],540,y+113+off+gdy,sc,al*(1-k)*gal)
+        if k>0: put(im,R["small"][i],540,y+42+gdy,gs,k*gal)
+    return im,ac,gal
+def bar(ww,c):
+    return sprite(ww,80,22,lambda im_,pd: (ImageDraw.Draw(im_).rounded_rectangle((pd,pd,pd+ww,pd+80),22,fill=c+(255,)),im_.alpha_composite(sheen((ww,80),22),(pd,pd)),ImageDraw.Draw(im_).rounded_rectangle((pd,pd,pd+ww-1,pd+79),22,outline=(255,255,255,90),width=2)),16,100,10,36)
 def recap(now):
-    a,b,ct=RC; im=RBG.copy(); d=ImageDraw.Draw(im)
+    a,b,ct=RC; im=bgframe(now).convert("RGB"); d=ImageDraw.Draw(im)
     for k,(l,x) in enumerate(zip(["60%","30%","10%"],[560,760,905])):
-        p=eo((now-ct[k])/0.35)
-        if p>0: d.text((x,330-(1-p)*20),l,font=B(54),fill=(255,255,255))if False else d.text((x,330-(1-p)*20),l,font=B(54),fill=tuple(int(46+(255-46)*p) for _ in range(3)),anchor="mm")
+        p=eo((now-ct[k])/0.45)
+        if p>0:
+            ly=Image.new("RGBA",(200,90),(0,0,0,0)); ImageDraw.Draw(ly).text((100,45),l,font=B(54),fill=(255,255,255,255),anchor="mm"); put(im,ly,x,330+(1-p)*18,1,p)
     for i,e in enumerate(EX):
         R=A[e["k"]]; y=420+i*290
         for j in range(2):
-            p=(now-a-0.05-i*0.08-j*0.05)/0.4
-            if p>0: put(im,R["on"][j],120+j*150+68,y+100,0.527*(0.86+0.14*back(p)),eo(p))
+            p=now-a-0.10-i*0.09-j*0.06
+            if p>0: put(im,R["on"][j],188+j*150,y+100+(1-eo(p/0.6))*50,0.527*(0.9+0.1*spring(p,6.5,6)),eo(p/0.35))
         x=440
         for k,wd in enumerate([240,150,70]):
-            p=eo((now-ct[k]-i*0.08)/0.45)
+            p=now-ct[k]-i*0.09
             if p>0:
-                ww=max(44,int(wd*back(min(1,(now-ct[k]-i*0.08)/0.45)))); sp=sprite(ww,80,22,lambda im_,pd,ww=ww,c=R["cols"][k]: ImageDraw.Draw(im_).rounded_rectangle((pd,pd,pd+ww,pd+80),22,fill=c+(255,),outline=(255,255,255,255),width=2),14,100,8,30)
-                put(im,sp,x+ww/2,y+100,1,p)
+                ww=max(40,wd*(0.25+0.75*spring(p,6,5.5))); put(im,bar(int(round(ww)),R["cols"][k]),x+ww/2,y+100,1,eo(p/0.3))
             x+=wd+14
     return im
 def frame(now):
     if now>=END:
-        p=eo((now-END)/0.3); im=ENDC if p>=1 else Image.blend(recap(END-1e-3),ENDC,p); return im
-    ac=(255,214,10)
-    if now>=RC[0]: im=recap(now); y=1340
-    else:
-        for a,b,ei,ct in SC:
-            if a<=now<b: im,ac=scene(now,a,b,ei,ct)
-        y=708
-    txt,hi=caption(im,now)
-    if txt: w.cap(ImageDraw.Draw(im),txt,hi,ac if w.lum(ac)>90 else (120,180,255),y)
-    return im
+        p=io((now-END)/0.45)
+        if p>=1: return ENDC
+        z=Image.new("RGBA",(W,H),(255,255,255,255)); put(z,ENDC.convert("RGBA"),540,960+(1-eo((now-END)/0.6))*30,1.0,1)
+        return finish(Image.blend(recap(now),z.convert("RGB"),p),now) if p<1 else ENDC
+    if now>=RC[0]:
+        im=recap(now); caption(im,now,(255,255,255),1340); return finish(im,now)
+    for a,b,ei,ct in SC:
+        if a<=now<b: im,ac,gal=scene(now,a,b,ei,ct)
+    caption(im,now,ac if w.lum(ac)>90 else (120,180,255),708,gal)
+    return finish(im,now)
+ENDC=w.end()
 # ---- sound: soft tick when a card lands, pop when the accent hits, low ticks on the recap, soft chime on the end card
 SR=48000
 def tick(f=1150,d=0.07,g=0.35):
