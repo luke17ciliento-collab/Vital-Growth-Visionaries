@@ -5,9 +5,9 @@ W,H=1080,1920
 def F(n,s): return ImageFont.truetype(f"{S}/fonts/{n}.ttf",s)
 B=lambda s:F("Montserrat-700",s); M=lambda s:F("PlexMono",s); SB=lambda s:F("Montserrat-600",s)
 def hx(h): h=h.lstrip('#'); return tuple(int(h[i:i+2],16) for i in (0,2,4))
-EX=[dict(k="allmech",cols=[("Gunmetal Navy","#161C22"),("Clean White","#FFFFFF"),("Safety Orange",None)],tiles=[(0,330)]),
-    dict(k="pierce",cols=[("Ice Blue","#E5F1FA"),("Deep Navy","#14233F"),("Electric Blue",None)],tiles=[(0,700)]),
-    dict(k="turf",cols=[("Soft Linen","#F4F6F1"),("Forest Black","#101512"),("Turf Green",None)],tiles=[(0,250)])]
+EX=[dict(k="allmech",cols=[("Gunmetal Navy","#161C22"),("Clean White","#FFFFFF"),("Safety Orange",None)],tiles=["a"]),
+    dict(k="pierce",cols=[("Ice Blue","#E5F1FA"),("Deep Navy","#14233F"),("Electric Blue",None)],tiles=["b"]),
+    dict(k="turf",cols=[("Soft Linen","#F4F6F1"),("Forest Black","#101512"),("Turf Green",None)],tiles=["b"])]
 PCT=[60,30,10]
 def accent(k):
     a=np.asarray(Image.open(f"{S}/web/clean/{k}_m0.png").convert("RGB").resize((234,468))).reshape(-1,3)/255.
@@ -27,7 +27,7 @@ def mute(im,ac,amt):
 _tc={}
 def tiles(e):
     if e["k"] not in _tc:
-        _tc[e["k"]]=[Image.open(f"{S}/web/clean/{e['k']}_m{i}.png").convert("RGB").crop((0,y,1170,y+1617)).resize((560,774),Image.LANCZOS) for i,y in e["tiles"]]
+        _tc[e["k"]]=[Image.open(f"{S}/web/hero/{e['k']}_{t}.png").convert("RGB").resize((780,750),Image.LANCZOS) for t in e["tiles"]]
     return _tc[e["k"]]
 def rr_mask(sz,r):
     m=Image.new("L",sz,0); ImageDraw.Draw(m).rounded_rectangle((0,0,sz[0]-1,sz[1]-1),r,fill=255); return m

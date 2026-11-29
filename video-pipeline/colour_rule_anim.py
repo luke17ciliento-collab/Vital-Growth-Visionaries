@@ -113,12 +113,12 @@ def scene(now,a,b,ei,ct):
     x=io((now-(b-XOUT))/XOUT) if b<RC[0]+1 else 0; gal=1-x; gs=1-0.035*x; gdy=-26*x     # exit: everything lifts and fades together
     fp=(now-ct[2])/0.9; glow=math.sin(math.pi*min(1,max(0,(now-ct[2])/1.6)))**1.5 if now>ct[2] else 0
     im=bgframe(now,glow*gal,ac).convert("RGB")
-    front=100+1500*io(fp)
+    front=60+1800*io(fp)
     for j in range(1):
         t0=a+0.12; p=now-t0
         if p<=0: continue
         s=spring(p,6.5,6.0); al=eo(p/0.35)
-        x_=540; y_=1193+4*math.sin(now*0.9)+(1-eo(p/0.7))*80
+        x_=525; y_=1181+4*math.sin(now*0.9)+(1-eo(p/0.7))*80
         bump=1+0.025*math.sin(math.pi*min(1,max(0,(now-ct[2]-0.1)/0.7))) if now>ct[2] else 1
         sc=(0.90+0.10*s)*bump*gs
         if fp<=0: sp=R["off"][j]
@@ -145,7 +145,7 @@ def recap(now):
     for i,e in enumerate(EX):
         R=A[e["k"]]; y=420+i*290
         p=now-a-0.10-i*0.09
-        if p>0: put(im,R["on"][0],265,y+100+(1-eo(p/0.6))*50,0.34*(0.9+0.1*spring(p,6.5,6)),eo(p/0.35))
+        if p>0: put(im,R["on"][0],250,y+100+(1-eo(p/0.6))*50,0.24*(0.9+0.1*spring(p,6.5,6)),eo(p/0.35))
         x=440
         for k,wd in enumerate([240,150,70]):
             p=now-ct[k]-i*0.09
