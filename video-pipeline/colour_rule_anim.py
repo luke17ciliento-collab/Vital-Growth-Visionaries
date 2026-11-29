@@ -27,13 +27,20 @@ def sheen(sz,r,top=46,bot=26):
     g=np.zeros((sz[1],sz[0],4),np.uint8); y=np.linspace(0,1,sz[1])[:,None]
     g[...,:3]=np.where(y<0.5,255,0)[...,None]; g[...,3]=np.where(y<0.5,top*(1-y/0.5)**2,bot*((y-0.5)/0.5)**2)
     im=Image.fromarray(g,"RGBA"); m=w.rr_mask(sz,r); im.putalpha(Image.composite(im.getchannel("A"),Image.new("L",sz,0),m)); return im
-def card_sprite(name,col,pct,full):
-    h=226 if full else 84
+CH_,CSTEP=124,132
+def card_sprite(name,col,pct,full=True):
+    """Compact card: name and percentage on top, HEX and RGB underneath. Every card keeps its codes on screen."""
+    h=CH_; t=w.ink(col); sub=tuple(int(v*0.55+c*0.45) for v,c in zip(t,col)); role=["main colour","second colour","accent · buttons only"][PCT.index(pct)]
     def dr(im,p):
-        t2=Image.new("RGB",(W,H),col); w.card(t2,400,name,col,pct,full); c=t2.crop((120,400,960,400+h)).convert("RGBA")
-        c=Image.alpha_composite(c,sheen((840,h),36)); m=w.rr_mask((840,h),36); im.paste(c,(p,p),m)
-        ImageDraw.Draw(im).rounded_rectangle((p,p,p+839,p+h-1),36,outline=(255,255,255,70),width=2)
-    return sprite(840,h,36,dr)
+        c=Image.new("RGBA",(840,h),col+(255,)); d=ImageDraw.Draw(c)
+        d.text((44,12),name,font=B(42),fill=t); d.text((796,8),f"{pct}%",font=B(48),fill=t,anchor="ra")
+        x=44
+        for lab,val in (("HEX",'#%02X%02X%02X'%col),("RGB",f"{col[0]} {col[1]} {col[2]}")):
+            d.text((x,76),lab,font=M(24),fill=sub); x+=d.textlength(lab+" ",font=M(24)); d.text((x,76),val,font=M(24),fill=t); x+=d.textlength(val,font=M(24))+34
+        d.text((796,80),role,font=M(20),fill=sub,anchor="ra")
+        c=Image.alpha_composite(c,sheen((840,h),34)); im.paste(c,(p,p),w.rr_mask((840,h),34))
+        ImageDraw.Draw(im).rounded_rectangle((p,p,p+839,p+h-1),34,outline=(255,255,255,70),width=2)
+    return sprite(840,h,34,dr,22,95,12)
 def tile_sprite(t):
     def dr(im,p):
         c=Image.alpha_composite(t.convert("RGBA"),sheen(t.size,40,30,40)); im.paste(c,(p,p),w.rr_mask(t.size,40))
@@ -49,8 +56,7 @@ def put(base,sp,cx,cy,sc=1.0,al=1.0):
 A={}
 for e in EX:
     cols=[w.hx(c) if c else w.accent(e["k"]) for _,c in e["cols"]]; ts=w.tiles(e)
-    A[e["k"]]=dict(cols=cols,full=[card_sprite(e["cols"][i][0],cols[i],PCT[i],True) for i in range(3)],
-       small=[card_sprite(e["cols"][i][0],cols[i],PCT[i],False) for i in range(3)],on=[tile_sprite(t) for t in ts],off=[tile_sprite(w.mute(t,cols[2],1)) for t in ts])
+    A[e["k"]]=dict(cols=cols,full=[card_sprite(e["cols"][i][0],cols[i],PCT[i]) for i in range(3)],on=[tile_sprite(t) for t in ts],off=[tile_sprite(w.mute(t,cols[2],1)) for t in ts])
 for sc_ in SC:
     if sc_[3][0] is None: sc_[3][0]=sc_[0]+0.05
 GREY=(46,46,54); XOUT=0.34
@@ -143,10 +149,8 @@ def scene(now,a,b,ei,ct):
     for i in range(3):
         p=now-ct[i]
         if p<=0: continue
-        y=280+i*86; k=io((now-ct[i+1])/0.4) if i<2 else 0
-        s=spring(p,6.0,5.5); off=(1-s)*-56; al=eo(p/0.3); sc=(0.94+0.06*s)*gs
-        if k<1: put(im,R["full"][i],540,y+113+off+gdy,sc,al*(1-k)*gal)
-        if k>0: put(im,R["small"][i],540,y+42+gdy,gs,k*gal)
+        y=282+i*CSTEP; s=spring(p,6.0,5.5); off=(1-s)*-56; al=eo(p/0.3); sc=(0.94+0.06*s)*gs
+        put(im,R["full"][i],540,y+CH_/2+off+gdy,sc,al*gal)
     return im,ac,gal
 def bar(ww,c):
     return sprite(ww,80,22,lambda im_,pd: (ImageDraw.Draw(im_).rounded_rectangle((pd,pd,pd+ww,pd+80),22,fill=c+(255,)),im_.alpha_composite(sheen((ww,80),22),(pd,pd)),ImageDraw.Draw(im_).rounded_rectangle((pd,pd,pd+ww-1,pd+79),22,outline=(255,255,255,90),width=2)),16,100,10,36)
