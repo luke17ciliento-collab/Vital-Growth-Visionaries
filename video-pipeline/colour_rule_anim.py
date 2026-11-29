@@ -1,7 +1,7 @@
 import sys, math, subprocess, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-import web2 as w
-from web2 import W,H,B,M,SB,EX,PCT,S
+import colour_rule as w
+from colour_rule import W,H,B,M,SB,EX,PCT,S
 FPS=30
 # ---- timeline (seconds). LINES: (start, end, text, highlight words). Re-timed to the voiceover later.
 LINES=[(0.0,2.2,"Your website only needs three colours.",()),(2.2,5.4,"Charcoal and white. Clean, but nothing to click.",()),
@@ -9,9 +9,9 @@ LINES=[(0.0,2.2,"Your website only needs three colours.",()),(2.2,5.4,"Charcoal 
  (11.4,14.8,"Add electric blue. Now your eye lands on call.",("electric","blue.")),(14.8,17.2,"Linen and black. Looks finished.",()),
  (17.2,21.4,"Add one green. Now the free estimate is the first thing you see.",("green.",)),
  (21.4,27.0,"Sixty percent main colour. Thirty percent second. Ten percent loud, and only on what you want clicked.",()),
- (27.0,30.5,"",())]
+ (27.0,31.0,"",())]
 SC=[(0.0,9.0,0,[0.25,2.5,5.8]),(9.0,14.8,1,[None,9.6,11.8]),(14.8,21.4,2,[None,15.4,17.6])]  # scene start,end,example,card times (None = already there)
-RC=(21.4,27.0,[21.7,23.4,25.0]); END=27.0; DUR=30.5
+RC=(21.4,27.0,[21.7,23.4,25.0]); END=27.0; DUR=31.0
 
 def eo(t): t=min(1,max(0,t)); return 1-(1-t)**4
 def io(t): t=min(1,max(0,t)); return t*t*(3-2*t)
@@ -36,9 +36,9 @@ def card_sprite(name,col,pct,full):
     return sprite(840,h,36,dr)
 def tile_sprite(t):
     def dr(im,p):
-        c=Image.alpha_composite(t.convert("RGBA"),sheen((258,380),26,30,40)); im.paste(c,(p,p),w.rr_mask((258,380),26))
-        ImageDraw.Draw(im).rounded_rectangle((p,p,p+257,p+379),26,outline=(255,255,255,46),width=2)
-    return sprite(258,380,26,dr,24,115,16)
+        c=Image.alpha_composite(t.convert("RGBA"),sheen(t.size,40,30,40)); im.paste(c,(p,p),w.rr_mask(t.size,40))
+        ImageDraw.Draw(im).rounded_rectangle((p,p,p+t.width-1,p+t.height-1),40,outline=(255,255,255,60),width=3)
+    return sprite(t.width,t.height,40,dr,36,130,22,90)
 def put(base,sp,cx,cy,sc=1.0,al=1.0):
     """Sub-pixel placement (affine, bicubic) so slow drifts and settles never step."""
     if al<=0.004 or sc<=0.01: return
@@ -113,19 +113,19 @@ def scene(now,a,b,ei,ct):
     x=io((now-(b-XOUT))/XOUT) if b<RC[0]+1 else 0; gal=1-x; gs=1-0.035*x; gdy=-26*x     # exit: everything lifts and fades together
     fp=(now-ct[2])/0.9; glow=math.sin(math.pi*min(1,max(0,(now-ct[2])/1.6)))**1.5 if now>ct[2] else 0
     im=bgframe(now,glow*gal,ac).convert("RGB")
-    front=-200+1500*io(fp)
-    for j in range(6):
-        t0=a+0.12+j*0.075; p=now-t0
+    front=100+1500*io(fp)
+    for j in range(1):
+        t0=a+0.12; p=now-t0
         if p<=0: continue
         s=spring(p,6.5,6.0); al=eo(p/0.35)
-        x_=249+(j%3)*280; y_=996+(j//3)*396+3.5*math.sin(now*0.9+j*1.3)+(1-eo(p/0.7))*70
-        bump=1+0.03*math.sin(math.pi*min(1,max(0,(now-ct[2]-0.08-(j%3)*0.07)/0.55))) if now>ct[2] else 1
+        x_=540; y_=1193+4*math.sin(now*0.9)+(1-eo(p/0.7))*80
+        bump=1+0.025*math.sin(math.pi*min(1,max(0,(now-ct[2]-0.1)/0.7))) if now>ct[2] else 1
         sc=(0.90+0.10*s)*bump*gs
         if fp<=0: sp=R["off"][j]
         elif fp>=1: sp=R["on"][j]
         else:
             m=ramp_mask(R["on"][j].size,x_-R["on"][j].width/2,front); sp=Image.composite(R["on"][j],R["off"][j],m)
-        put(im,sp,540+(x_-540)*gs,996+(y_-996)*gs+gdy,sc,al*gal)
+        put(im,sp,x_,y_+gdy,sc,al*gal)
     for i in range(3):
         p=now-ct[i]
         if p<=0: continue
@@ -144,9 +144,8 @@ def recap(now):
             ly=Image.new("RGBA",(200,90),(0,0,0,0)); ImageDraw.Draw(ly).text((100,45),l,font=B(54),fill=(255,255,255,255),anchor="mm"); put(im,ly,x,330+(1-p)*18,1,p)
     for i,e in enumerate(EX):
         R=A[e["k"]]; y=420+i*290
-        for j in range(2):
-            p=now-a-0.10-i*0.09-j*0.06
-            if p>0: put(im,R["on"][j],188+j*150,y+100+(1-eo(p/0.6))*50,0.527*(0.9+0.1*spring(p,6.5,6)),eo(p/0.35))
+        p=now-a-0.10-i*0.09
+        if p>0: put(im,R["on"][0],265,y+100+(1-eo(p/0.6))*50,0.34*(0.9+0.1*spring(p,6.5,6)),eo(p/0.35))
         x=440
         for k,wd in enumerate([240,150,70]):
             p=now-ct[k]-i*0.09
@@ -154,14 +153,45 @@ def recap(now):
                 ww=max(40,wd*(0.25+0.75*spring(p,6,5.5))); put(im,bar(int(round(ww)),R["cols"][k]),x+ww/2,y+100,1,eo(p/0.3))
             x+=wd+14
     return im
+CLICK=END+1.55; CTA=END+2.1; TEAL=(10,142,137)
+def bubble(following):
+    def dr(im,p):
+        d=ImageDraw.Draw(im); d.rounded_rectangle((p,p,p+760,p+150),44,fill=(255,255,255,255))
+        d.ellipse((p+24,p+25,p+124,p+125),fill=(255,255,255,255),outline=(214,218,224,255),width=3)
+        lg=Image.open(f"{S}/brand/vgv_logo.png").convert("RGBA"); r=78/max(lg.size); lg=lg.resize((int(lg.width*r),int(lg.height*r)),Image.LANCZOS); im.alpha_composite(lg,(p+74-lg.width//2,p+75-lg.height//2))
+        d.text((p+146,p+40),"Vital Growth Visionaries",font=B(31),fill=(18,18,22,255)); d.text((p+146,p+86),"Websites · Ads · AI automation",font=SB(23),fill=(110,114,122,255))
+        if following:
+            d.rounded_rectangle((p+548,p+45,p+736,p+105),30,fill=(240,242,245,255),outline=(206,210,216,255),width=2); d.text((p+642,p+75),"Following",font=B(27),fill=(40,40,46,255),anchor="mm")
+        else:
+            d.rounded_rectangle((p+566,p+45,p+736,p+105),30,fill=TEAL+(255,)); d.text((p+651,p+75),"Follow",font=B(28),fill=(255,255,255,255),anchor="mm")
+    return sprite(760,150,44,dr,34,140,20,80)
+BUB=[bubble(False),bubble(True)]
+def cursor():
+    im=Image.new("RGBA",(90,110),(0,0,0,0)); s=Image.new("L",im.size,0); pts=[(12,8),(12,78),(30,62),(43,92),(56,86),(43,57),(68,57)]
+    ImageDraw.Draw(s).polygon([(x+4,y+8) for x,y in pts],fill=120); im.putalpha(s.filter(ImageFilter.GaussianBlur(5)))
+    t=Image.new("RGBA",im.size,(0,0,0,0)); ImageDraw.Draw(t).polygon(pts,fill=(255,255,255,255),outline=(0,0,0,255),width=4); return Image.alpha_composite(im,t)
+CUR=cursor()
+def cta_layer():
+    im=Image.new("RGBA",(W,130),(0,0,0,0)); d=ImageDraw.Draw(im); f=B(46); parts=[("Comment ",(255,255,255)),("\"DEMO\"",(255,214,10)),(" for a free demo",(255,255,255))]
+    x=(W-60-sum(d.textlength(t,font=f) for t,_ in parts))/2
+    for t,c in parts: d.text((x,30),t,font=f,fill=c,stroke_width=5,stroke_fill=(0,0,0)); x+=d.textlength(t,font=f)
+    return im
+CTAL=cta_layer()
+def outro(im,now):
+    p=now-END-0.2
+    if p<=0: return
+    dip=1-0.05*math.sin(math.pi*min(1,max(0,(now-CLICK)/0.22))) if now>CLICK else 1
+    put(im,BUB[1 if now>=CLICK+0.06 else 0],510,1335+(1-eo(p/0.6))*70,(0.86+0.14*spring(p,6.5,6))*dip,eo(p/0.3))
+    c=io((now-END-0.75)/0.7); cx=840+(668-840)*c; cy=1560+(1352-1560)*c; press=0.88 if CLICK<=now<CLICK+0.14 else 1
+    ca=eo((now-END-0.7)/0.25)*(1-io((now-CLICK-0.7)/0.4)); put(im,CUR,cx+22,cy+34,press,ca)
+    q=now-CTA
+    if q>0: put(im,CTAL,540,1500+(1-eo(q/0.5))*26,0.9+0.1*spring(q,6.5,6),eo(q/0.3))
 def frame(now):
-    if now>=END:
-        p=io((now-END)/0.45)
-        if p>=1: return ENDC
-        z=Image.new("RGBA",(W,H),(255,255,255,255)); put(z,ENDC.convert("RGBA"),540,960+(1-eo((now-END)/0.6))*30,1.0,1)
-        return finish(Image.blend(recap(now),z.convert("RGB"),p),now) if p<1 else ENDC
     if now>=RC[0]:
-        im=recap(now); caption(im,now,(255,255,255),1340); return finish(im,now)
+        im=recap(now)
+        if now<END: caption(im,now,(255,255,255),1340)
+        else: outro(im,now)
+        return finish(im,now)
     for a,b,ei,ct in SC:
         if a<=now<b: im,ac,gal=scene(now,a,b,ei,ct)
     caption(im,now,ac if w.lum(ac)>90 else (120,180,255),708,gal)
@@ -180,12 +210,12 @@ def audio():
     a=np.zeros(int(SR*DUR)+SR,np.float32)
     def add(t,s): i=int(t*SR); a[i:i+len(s)]+=s[:len(a)-i]
     for sa,sb,ei,ct in SC:
-        for j in range(6): add(sa+0.10+j*0.07,tick(700+j*60,0.04,0.10))
+        add(sa+0.2,tick(760,0.05,0.14))
         for i,c in enumerate(ct):
             if c is None: continue
             add(c+0.12,pop() if i==2 else tick(1000+150*i))
     for k,c in enumerate(RC[2]): add(c+0.1,tick(820+k*180,0.09,0.4))
-    add(END+0.15,chime()); return a[:int(SR*DUR)]
+    add(END+0.25,pop(0.4)); add(CLICK,tick(1500,0.035,0.5)); add(CLICK+0.05,tick(900,0.05,0.25)); add(CTA+0.1,pop(0.45)); return a[:int(SR*DUR)]
 if __name__=="__main__":
     if sys.argv[1]=="stills":
         for t in sys.argv[3:]: frame(float(t)).save(f"{sys.argv[2]}_{t}.jpg",quality=90)
