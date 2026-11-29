@@ -63,16 +63,30 @@ def bgcol(now):
     for t,col,d in KEYS:
         if now>t: c=lerp(c,col,io((now-t)/d))
     return c
-gy,gx=np.mgrid[0:120,0:68].astype(np.float32); U=gx/67; V=gy/119
-GRAIN=[np.random.default_rng(i).normal(0,3.2,(H,W,1)).astype(np.float32) for i in range(5)]
+BW,BH=270,480
+gy,gx=np.mgrid[0:BH,0:BW].astype(np.float32); U=gx/(BW-1); V=gy/(BH-1)
+def fbm(seed,sizes=(3,6,12,24,48)):
+    r=np.random.default_rng(seed); out=np.zeros((BH,BW),np.float32); wt=1.0
+    for n in sizes:
+        g=Image.fromarray((r.random((int(n*1.78)+1,n+1))*255).astype(np.uint8)).resize((BW,BH),Image.BICUBIC)
+        out+=wt*(np.asarray(g,np.float32)/255-0.5); wt*=0.5
+    return out
+N1,N2,N3=fbm(11,(2,4,8)),fbm(23,(2,4,8)),fbm(37,(3,6,12,24))
+GRAIN=[np.random.default_rng(i).normal(0,3.0,(H,W,1)).astype(np.float32) for i in range(5)]
 def bgframe(now,glow=0.0,gc=(0,0,0)):
-    col=np.array(bgcol(now),np.float32); l=(col*[.299,.587,.114]).sum()
+    """Poured-epoxy backdrop: slow marbled swirls with thin veins and a glossy highlight, tinted to the current colour."""
+    col=np.array(bgcol(now),np.float32); l=float((col*[.299,.587,.114]).sum())
     base=col*0.13+5; tint=col*0.93 if l>60 else np.minimum(255,col*2.2+30)
     def blob(cx,cy,s): return np.exp(-(((U-cx)*0.5625)**2+(V-cy)**2)/(2*s*s))
-    b1=blob(0.5+0.22*math.sin(0.21*now),0.10+0.05*math.cos(0.29*now),0.34)
-    b2=blob(0.92+0.10*math.sin(0.17*now+1),0.96+0.04*math.cos(0.2*now),0.22)
-    satin=0.10*np.sin(7*U+2.2*np.sin(3.1*V+0.45*now)+0.35*now)*b1+0.05*np.sin(11*V-5*U+0.5*now)*b1
-    f=np.clip(b1*1.02+b2*0.32+satin,0,1)[...,None]; out=base+(tint-base)*f
+    b1=blob(0.5+0.22*math.sin(0.21*now),0.10+0.05*math.cos(0.29*now),0.36); b2=blob(0.92+0.10*math.sin(0.17*now+1),0.96,0.24)
+    flow=4.2*N1+1.6*N2*math.sin(0.11*now+1)+0.9*U+0.7*V
+    m=np.sin(2.6*flow+0.30*now)                               # broad marble bands that creep along the swirl
+    m2=np.sin(4.4*flow+2.5*N3-0.22*now)                         # finer secondary ripples
+    light=np.clip(b1*1.0+b2*0.34,0,1); amb=0.10+0.90*light
+    f=np.clip(amb*(0.80+0.14*m+0.05*m2),0,1)[...,None]; out=base+(tint-base)*f
+    vein=np.exp(-(m/0.055)**2)*(0.4+0.6*np.clip(m2,0,1)); spec=(np.clip(m*0.5+0.5,0,1)**10)*(0.25+0.75*light)
+    if l>140: out=out*(1-0.13*vein[...,None])+255*0.05*spec[...,None]
+    else: out=out+(22*vein*amb)[...,None]+tint*(0.10*spec)[...,None]
     if glow>0: out=out+np.array(gc,np.float32)*(glow*0.55*blob(0.5,0.62,0.20))[...,None]
     return Image.fromarray(np.clip(out,0,255).astype(np.uint8)).resize((W,H),Image.BICUBIC)
 def finish(im,now):
