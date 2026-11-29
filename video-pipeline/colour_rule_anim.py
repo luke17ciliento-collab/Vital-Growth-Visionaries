@@ -63,7 +63,7 @@ def bgcol(now):
     for t,col,d in KEYS:
         if now>t: c=lerp(c,col,io((now-t)/d))
     return c
-BW,BH=270,480
+BW,BH=540,960
 gy,gx=np.mgrid[0:BH,0:BW].astype(np.float32); U=gx/(BW-1); V=gy/(BH-1)
 def fbm(seed,sizes=(3,6,12,24,48)):
     r=np.random.default_rng(seed); out=np.zeros((BH,BW),np.float32); wt=1.0
