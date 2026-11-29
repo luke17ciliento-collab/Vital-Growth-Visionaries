@@ -27,17 +27,17 @@ def sheen(sz,r,top=46,bot=26):
     g=np.zeros((sz[1],sz[0],4),np.uint8); y=np.linspace(0,1,sz[1])[:,None]
     g[...,:3]=np.where(y<0.5,255,0)[...,None]; g[...,3]=np.where(y<0.5,top*(1-y/0.5)**2,bot*((y-0.5)/0.5)**2)
     im=Image.fromarray(g,"RGBA"); m=w.rr_mask(sz,r); im.putalpha(Image.composite(im.getchannel("A"),Image.new("L",sz,0),m)); return im
-CH_,CSTEP=124,132
+CH_,CSTEP=104,110
 def card_sprite(name,col,pct,full=True):
     """Compact card: name and percentage on top, HEX and RGB underneath. Every card keeps its codes on screen."""
     h=CH_; t=w.ink(col); sub=tuple(int(v*0.55+c*0.45) for v,c in zip(t,col)); role=["main colour","second colour","accent · buttons only"][PCT.index(pct)]
     def dr(im,p):
         c=Image.new("RGBA",(840,h),col+(255,)); d=ImageDraw.Draw(c)
-        d.text((44,12),name,font=B(42),fill=t); d.text((796,8),f"{pct}%",font=B(48),fill=t,anchor="ra")
+        d.text((44,8),name,font=B(38),fill=t); d.text((796,5),f"{pct}%",font=B(42),fill=t,anchor="ra")
         x=44
         for lab,val in (("HEX",'#%02X%02X%02X'%col),("RGB",f"{col[0]} {col[1]} {col[2]}")):
-            d.text((x,76),lab,font=M(24),fill=sub); x+=d.textlength(lab+" ",font=M(24)); d.text((x,76),val,font=M(24),fill=t); x+=d.textlength(val,font=M(24))+34
-        d.text((796,80),role,font=M(20),fill=sub,anchor="ra")
+            d.text((x,62),lab,font=M(23),fill=sub); x+=d.textlength(lab+" ",font=M(23)); d.text((x,62),val,font=M(23),fill=t); x+=d.textlength(val,font=M(23))+34
+        d.text((796,65),role,font=M(20),fill=sub,anchor="ra")
         c=Image.alpha_composite(c,sheen((840,h),34)); im.paste(c,(p,p),w.rr_mask((840,h),34))
         ImageDraw.Draw(im).rounded_rectangle((p,p,p+839,p+h-1),34,outline=(255,255,255,70),width=2)
     return sprite(840,h,34,dr,22,95,12)
@@ -133,12 +133,12 @@ def scene(now,a,b,ei,ct):
     x=io((now-(b-XOUT))/XOUT) if b<RC[0]+1 else 0; gal=1-x; gs=1-0.035*x; gdy=-26*x     # exit: everything lifts and fades together
     fp=(now-ct[2])/0.9; glow=math.sin(math.pi*min(1,max(0,(now-ct[2])/1.6)))**1.5 if now>ct[2] else 0
     im=bgframe(now,glow*gal,ac).convert("RGB")
-    front=60+1800*io(fp)
+    front=40+1950*io(fp)
     for j in range(1):
         t0=a+0.12; p=now-t0
         if p<=0: continue
         s=spring(p,6.5,6.0); al=eo(p/0.35)
-        x_=525; y_=1181+(1-eo(p/0.7))*80
+        x_=540; y_=1116+(1-eo(p/0.7))*80
         bump=1+0.025*math.sin(math.pi*min(1,max(0,(now-ct[2]-0.1)/0.7))) if now>ct[2] else 1
         sc=(0.90+0.10*s)*bump*gs
         if fp<=0: sp=R["off"][j]
@@ -149,7 +149,7 @@ def scene(now,a,b,ei,ct):
     for i in range(3):
         p=now-ct[i]
         if p<=0: continue
-        y=282+i*CSTEP; s=spring(p,6.0,5.5); off=(1-s)*-56; al=eo(p/0.3); sc=(0.94+0.06*s)*gs
+        y=264+i*CSTEP; s=spring(p,6.0,5.5); off=(1-s)*-56; al=eo(p/0.3); sc=(0.94+0.06*s)*gs
         put(im,R["full"][i],540,y+CH_/2+off+gdy,sc,al*gal)
     return im,ac,gal
 def bar(ww,c):
@@ -163,7 +163,7 @@ def recap(now):
     for i,e in enumerate(EX):
         R=A[e["k"]]; y=420+i*290
         p=now-a-0.10-i*0.09
-        if p>0: put(im,R["on"][0],250,y+100+(1-eo(p/0.6))*50,0.24*(0.9+0.1*spring(p,6.5,6)),eo(p/0.35))
+        if p>0: put(im,R["on"][0],250,y+100+(1-eo(p/0.6))*50,0.22*(0.9+0.1*spring(p,6.5,6)),eo(p/0.35))
         x=440
         for k,wd in enumerate([240,150,70]):
             p=now-ct[k]-i*0.09
@@ -212,7 +212,7 @@ def frame(now):
         return finish(im,now)
     for a,b,ei,ct in SC:
         if a<=now<b: im,ac,gal=scene(now,a,b,ei,ct)
-    caption(im,now,ac if w.lum(ac)>90 else (120,180,255),708,gal)
+    caption(im,now,ac if w.lum(ac)>90 else (120,180,255),600,gal)
     return finish(im,now)
 ENDC=w.end()
 # ---- sound: soft tick when a card lands, pop when the accent hits, low ticks on the recap, soft chime on the end card

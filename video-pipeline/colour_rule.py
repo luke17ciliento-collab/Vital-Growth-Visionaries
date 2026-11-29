@@ -27,7 +27,7 @@ def mute(im,ac,amt):
 _tc={}
 def tiles(e):
     if e["k"] not in _tc:
-        _tc[e["k"]]=[Image.open(f"{S}/web/hero/{e['k']}_{t}.png").convert("RGB").resize((780,750),Image.LANCZOS) for t in e["tiles"]]
+        _tc[e["k"]]=[Image.open(f"{S}/web/hero/{e['k']}_{t}.png").convert("RGB").resize((860,827),Image.LANCZOS) for t in e["tiles"]]
     return _tc[e["k"]]
 def rr_mask(sz,r):
     m=Image.new("L",sz,0); ImageDraw.Draw(m).rounded_rectangle((0,0,sz[0]-1,sz[1]-1),r,fill=255); return m
