@@ -75,7 +75,7 @@ N1,N2,N3=fbm(11,(2,4,8)),fbm(23,(2,4,8)),fbm(37,(3,6,12,24))
 GRAIN=[np.random.default_rng(i).normal(0,3.0,(H,W,1)).astype(np.float32) for i in range(5)]
 def bgframe(now,glow=0.0,gc=(0,0,0)):
     """Poured-epoxy backdrop: slow marbled swirls with thin veins and a glossy highlight, tinted to the current colour."""
-    col=np.array(bgcol(now),np.float32); l=float((col*[.299,.587,.114]).sum())
+    col=np.array(bgcol(now),np.float32); l=float((col*[.299,.587,.114]).sum()); now=0.0; glow=0   # texture is frozen: only the colour changes
     base=col*0.13+5; tint=col*0.93 if l>60 else np.minimum(255,col*2.2+30)
     def blob(cx,cy,s): return np.exp(-(((U-cx)*0.5625)**2+(V-cy)**2)/(2*s*s))
     b1=blob(0.5+0.22*math.sin(0.21*now),0.10+0.05*math.cos(0.29*now),0.36); b2=blob(0.92+0.10*math.sin(0.17*now+1),0.96,0.24)
@@ -90,7 +90,7 @@ def bgframe(now,glow=0.0,gc=(0,0,0)):
     if glow>0: out=out+np.array(gc,np.float32)*(glow*0.55*blob(0.5,0.62,0.20))[...,None]
     return Image.fromarray(np.clip(out,0,255).astype(np.uint8)).resize((W,H),Image.BICUBIC)
 def finish(im,now):
-    a=np.asarray(im.convert("RGB")).astype(np.float32)+GRAIN[int(now*FPS)%5]
+    a=np.asarray(im.convert("RGB")).astype(np.float32)+GRAIN[0]
     return Image.fromarray(np.clip(a,0,255).astype(np.uint8))
 CAPF=0.16
 def cap_layer(txt,hi,col):
@@ -132,7 +132,7 @@ def scene(now,a,b,ei,ct):
         t0=a+0.12; p=now-t0
         if p<=0: continue
         s=spring(p,6.5,6.0); al=eo(p/0.35)
-        x_=525; y_=1181+4*math.sin(now*0.9)+(1-eo(p/0.7))*80
+        x_=525; y_=1181+(1-eo(p/0.7))*80
         bump=1+0.025*math.sin(math.pi*min(1,max(0,(now-ct[2]-0.1)/0.7))) if now>ct[2] else 1
         sc=(0.90+0.10*s)*bump*gs
         if fp<=0: sp=R["off"][j]
