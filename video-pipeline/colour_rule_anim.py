@@ -102,22 +102,37 @@ def epoxy(col):
     if glow>0: out=out+np.array(gc,np.float32)*(glow*0.55*blob(0.5,0.62,0.20))[...,None]
     return out
 NEUT=epoxy((34,36,42))
-TOPM=np.clip((0.42-V)/0.20,0,1); TOPM=(TOPM*TOPM*(3-2*TOPM))[...,None]
+TOPM=np.clip((0.385-V)/0.10,0,1); TOPM=(TOPM*TOPM*(3-2*TOPM))[...,None]
+def _up(x): return np.asarray(Image.fromarray(x.astype(np.float32),"F").resize((W,H),Image.BICUBIC),np.float32)
 def _paper():
-    fib=fbm(41,(90,180,360)); blot=fbm(43,(3,6,12)); vg=1-0.10*(((U-0.5)*1.1)**2+((V-0.5)*1.1)**2)
-    return (np.array([240,236,228],np.float32)*vg[...,None])+(fib*26+blot*7)[...,None]
-PAPER=_paper(); PGLOW=np.exp(-(((U-0.5)*0.5625)**2*2.2+(V-0.585)**2*3.0)/(2*0.2**2))[...,None]
+    """Real-paper look at full resolution: warm stock, fine tooth, long fibres, soft mottling and faint crumple shading."""
+    r=np.random.default_rng(7)
+    def nz(hh,ww,blur=0.0):
+        im=Image.fromarray((r.random((hh,ww))*255).astype(np.uint8)).resize((W,H),Image.BICUBIC)
+        if blur: im=im.filter(ImageFilter.GaussianBlur(blur))
+        return np.asarray(im,np.float32)/255-0.5
+    tooth=nz(H,W,0.7)*16                                    # fine grain you can almost feel
+    fib=nz(H,W//14)*11+nz(H//14,W)*6+nz(H//2,W//40)*7        # long horizontal fibres, a few vertical
+    mott=_up(fbm(43,(3,6,12)))*9                            # uneven pulp
+    hgt=_up(fbm(47,(2,4,8,16)))                             # crumple height map, lit from the top-left
+    gy_,gx_=np.gradient(hgt); crease=np.clip((gx_+gy_)*760,-14,14)
+    yy,xx=np.mgrid[0:H,0:W].astype(np.float32); vg=1-0.12*(((xx/W-0.5)*1.15)**2+((yy/H-0.5)*1.15)**2)
+    return np.array([238,231,217],np.float32)*vg[...,None]+(tooth+fib+mott+crease)[...,None]
+if BGMODE=="paper": PAPER=_paper(); PGLOW=_up(np.exp(-(((U-0.5)*0.5625)**2*2.2+(V-0.585)**2*3.0)/(2*0.2**2)))[...,None]
+FLAT=np.array([20,21,25],np.float32)
 def bgframe(now,glow=0.0,gc=(0,0,0)):
-    """full: epoxy tinted to the current colour everywhere. top: colour only in the upper third over charcoal epoxy. paper: off-white paper, colour as a soft halo behind the screenshot."""
+    """full: epoxy tinted to the current colour everywhere. top: epoxy colour only in the upper third, flat charcoal below. paper: paper stock, colour as a soft halo behind the screenshot."""
     col=bgcol(now)
-    if BGMODE=="top": out=NEUT+(epoxy(col)-NEUT)*TOPM
-    elif BGMODE=="paper":
+    if BGMODE=="paper":
         c=np.array(col,np.float32); g=0.62*(1-io((now-(RC[0]-0.2))/0.6)); out=PAPER*(1-g*PGLOW)+c*(g*PGLOW)
-    else: out=epoxy(col)
+        return Image.fromarray(np.clip(out,0,255).astype(np.uint8))
+    out=FLAT+(epoxy(col)-FLAT)*TOPM if BGMODE=="top" else epoxy(col)
     return Image.fromarray(np.clip(out,0,255).astype(np.uint8)).resize((W,H),Image.BICUBIC)
 LAB=(30,30,34) if BGMODE=="paper" else (255,255,255)
 def finish(im,now):
-    a=np.asarray(im.convert("RGB")).astype(np.float32)+GRAIN[0]
+    if BGMODE=='top':
+        a=np.asarray(im.convert('RGB')).astype(np.float32); a[:int(H*0.40)]+=GRAIN[0][:int(H*0.40)]   # no grain on the flat part
+    else: a=np.asarray(im.convert("RGB")).astype(np.float32)+(GRAIN[0]*(0.4 if BGMODE=='paper' else 1))
     return Image.fromarray(np.clip(a,0,255).astype(np.uint8))
 CAPF=0.16
 def cap_layer(txt,hi,col):
