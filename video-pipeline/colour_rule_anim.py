@@ -3,14 +3,20 @@ from PIL import Image, ImageDraw, ImageFilter
 import colour_rule as w
 from colour_rule import W,H,B,M,SB,EX,PCT,S
 FPS=30
-# ---- timeline (seconds). LINES: (start, end, text, highlight words). Re-timed to the voiceover later.
-LINES=[(0.0,2.2,"Your website only needs three colours.",()),(2.2,5.4,"Charcoal and white. Clean, but nothing to click.",()),
- (5.4,9.0,"Add ten percent orange. Now every button stands out.",("orange.",)),(9.0,11.4,"Ice blue and navy. Looks calm.",()),
- (11.4,14.8,"Add electric blue. Now your eye lands on call.",("electric","blue.")),(14.8,17.2,"Linen and black. Looks finished.",()),
- (17.2,21.4,"Add one green. Now the free estimate is the first thing you see.",("green.",)),
- (21.4,27.0,"Sixty percent main colour. Thirty percent second. Ten percent loud, and only on what you want clicked.",()),
- (27.0,31.0,"",())]
-SC=[(0.0,9.0,0,[0.25,2.5,5.8]),(9.0,14.8,1,[None,9.6,11.8]),(14.8,21.4,2,[None,15.4,17.6])]  # scene start,end,example,card times (None = already there)
+import os
+# ---- trial-reel variants (env): BGMODE=full|top|paper, ORDER=example order, HOOK=opening line
+BGMODE=os.environ.get("BGMODE","full"); ORDER=[int(x) for x in os.environ.get("ORDER","0,1,2").split(",")]
+HOOK=os.environ.get("HOOK","Your website only needs three colours.")
+# ---- timeline (seconds), built from the order. Re-timed to the voiceover later.
+PAIR=[((3.2,"Charcoal and white. Clean, but nothing to click.",()),(3.6,"Add ten percent orange. Now every button stands out.",("orange.",))),
+      ((2.4,"Ice blue and navy. Looks calm.",()),(3.4,"Add electric blue. Now your eye lands on call.",("electric","blue."))),
+      ((2.4,"Linen and black. Looks finished.",()),(4.2,"Add one green. Now the free estimate is the first thing you see.",("green.",)))]
+LINES=[(0.0,2.2,HOOK,())]; SC=[]; t_=2.2
+for n_,ei_ in enumerate(ORDER):
+    (d1,x1,h1),(d2,x2,h2)=PAIR[ei_]; a_=0.0 if n_==0 else t_
+    LINES+=[(t_,t_+d1,x1,h1),(t_+d1,t_+d1+d2,x2,h2)]
+    SC.append((round(a_,3),round(t_+d1+d2,3),ei_,[0.25 if n_==0 else a_+0.05,(t_+0.3) if n_==0 else a_+0.6,t_+d1+0.4])); t_=round(t_+d1+d2,3)
+LINES+=[(21.4,27.0,"Sixty percent main colour. Thirty percent second. Ten percent loud, and only on what you want clicked.",()),(27.0,31.0,"",())]
 RC=(21.4,27.0,[21.7,23.4,25.0]); END=27.0; DUR=31.0
 
 def eo(t): t=min(1,max(0,t)); return 1-(1-t)**4
@@ -79,9 +85,9 @@ def fbm(seed,sizes=(3,6,12,24,48)):
     return out
 N1,N2,N3=fbm(11,(2,4,8)),fbm(23,(2,4,8)),fbm(37,(3,6,12,24))
 GRAIN=[np.random.default_rng(i).normal(0,3.0,(H,W,1)).astype(np.float32) for i in range(5)]
-def bgframe(now,glow=0.0,gc=(0,0,0)):
+def epoxy(col):
     """Poured-epoxy backdrop: slow marbled swirls with thin veins and a glossy highlight, tinted to the current colour."""
-    col=np.array(bgcol(now),np.float32); l=float((col*[.299,.587,.114]).sum()); now=0.0; glow=0   # texture is frozen: only the colour changes
+    col=np.array(col,np.float32); now=0.0; glow=0; l=float((col*[.299,.587,.114]).sum())
     base=col*0.13+5; tint=col*0.93 if l>60 else np.minimum(255,col*2.2+30)
     def blob(cx,cy,s): return np.exp(-(((U-cx)*0.5625)**2+(V-cy)**2)/(2*s*s))
     b1=blob(0.5+0.22*math.sin(0.21*now),0.10+0.05*math.cos(0.29*now),0.36); b2=blob(0.92+0.10*math.sin(0.17*now+1),0.96,0.24)
@@ -94,7 +100,22 @@ def bgframe(now,glow=0.0,gc=(0,0,0)):
     if l>140: out=out*(1-0.13*vein[...,None])+255*0.05*spec[...,None]
     else: out=out+(22*vein*amb)[...,None]+tint*(0.10*spec)[...,None]
     if glow>0: out=out+np.array(gc,np.float32)*(glow*0.55*blob(0.5,0.62,0.20))[...,None]
+    return out
+NEUT=epoxy((34,36,42))
+TOPM=np.clip((0.42-V)/0.20,0,1); TOPM=(TOPM*TOPM*(3-2*TOPM))[...,None]
+def _paper():
+    fib=fbm(41,(90,180,360)); blot=fbm(43,(3,6,12)); vg=1-0.10*(((U-0.5)*1.1)**2+((V-0.5)*1.1)**2)
+    return (np.array([240,236,228],np.float32)*vg[...,None])+(fib*26+blot*7)[...,None]
+PAPER=_paper(); PGLOW=np.exp(-(((U-0.5)*0.5625)**2*2.2+(V-0.585)**2*3.0)/(2*0.2**2))[...,None]
+def bgframe(now,glow=0.0,gc=(0,0,0)):
+    """full: epoxy tinted to the current colour everywhere. top: colour only in the upper third over charcoal epoxy. paper: off-white paper, colour as a soft halo behind the screenshot."""
+    col=bgcol(now)
+    if BGMODE=="top": out=NEUT+(epoxy(col)-NEUT)*TOPM
+    elif BGMODE=="paper":
+        c=np.array(col,np.float32); out=PAPER*(1-0.62*PGLOW)+c*(0.62*PGLOW)
+    else: out=epoxy(col)
     return Image.fromarray(np.clip(out,0,255).astype(np.uint8)).resize((W,H),Image.BICUBIC)
+LAB=(30,30,34) if BGMODE=="paper" else (255,255,255)
 def finish(im,now):
     a=np.asarray(im.convert("RGB")).astype(np.float32)+GRAIN[0]
     return Image.fromarray(np.clip(a,0,255).astype(np.uint8))
@@ -159,7 +180,7 @@ def recap(now):
     for k,(l,x) in enumerate(zip(["60%","30%","10%"],[560,760,905])):
         p=eo((now-ct[k])/0.45)
         if p>0:
-            ly=Image.new("RGBA",(200,90),(0,0,0,0)); ImageDraw.Draw(ly).text((100,45),l,font=B(54),fill=(255,255,255,255),anchor="mm"); put(im,ly,x,330+(1-p)*18,1,p)
+            ly=Image.new("RGBA",(200,90),(0,0,0,0)); ImageDraw.Draw(ly).text((100,45),l,font=B(54),fill=LAB+(255,),anchor="mm"); put(im,ly,x,330+(1-p)*18,1,p)
     for i,e in enumerate(EX):
         R=A[e["k"]]; y=420+i*290
         p=now-a-0.10-i*0.09
@@ -210,8 +231,7 @@ def frame(now):
         if now<END: caption(im,now,(255,255,255),1340)
         else: outro(im,now)
         return finish(im,now)
-    for a,b,ei,ct in SC:
-        if a<=now<b: im,ac,gal=scene(now,a,b,ei,ct)
+    a,b,ei,ct=[s for s in SC if s[0]<=now+1e-6][-1]; im,ac,gal=scene(now,a,b,ei,ct)
     caption(im,now,ac if w.lum(ac)>90 else (120,180,255),600,gal)
     return finish(im,now)
 ENDC=w.end()
