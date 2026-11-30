@@ -112,7 +112,7 @@ def bgframe(now,glow=0.0,gc=(0,0,0)):
     col=bgcol(now)
     if BGMODE=="top": out=NEUT+(epoxy(col)-NEUT)*TOPM
     elif BGMODE=="paper":
-        c=np.array(col,np.float32); out=PAPER*(1-0.62*PGLOW)+c*(0.62*PGLOW)
+        c=np.array(col,np.float32); g=0.62*(1-io((now-(RC[0]-0.2))/0.6)); out=PAPER*(1-g*PGLOW)+c*(g*PGLOW)
     else: out=epoxy(col)
     return Image.fromarray(np.clip(out,0,255).astype(np.uint8)).resize((W,H),Image.BICUBIC)
 LAB=(30,30,34) if BGMODE=="paper" else (255,255,255)
