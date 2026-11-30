@@ -104,20 +104,36 @@ def epoxy(col):
 NEUT=epoxy((34,36,42))
 TOPM=np.clip((0.385-V)/0.10,0,1); TOPM=(TOPM*TOPM*(3-2*TOPM))[...,None]
 def _up(x): return np.asarray(Image.fromarray(x.astype(np.float32),"F").resize((W,H),Image.BICUBIC),np.float32)
+def _facets(n,seed,warp):
+    """Crumple layer: Voronoi facets, each tilted its own way and lit from the top-left, with a sharp crease where facets meet."""
+    r=np.random.default_rng(seed); hw,hh=W//2,H//2
+    pts=np.stack([r.random(n)*hw*1.2-hw*0.1,r.random(n)*hh*1.1-hh*0.05],1); tilt=r.normal(0,1,(n,2))
+    yy,xx=np.mgrid[0:hh,0:hw].astype(np.float32)
+    wx=np.asarray(Image.fromarray(fbm(seed+1,(3,6,12)),"F").resize((hw,hh),Image.BICUBIC))*warp
+    wy=np.asarray(Image.fromarray(fbm(seed+2,(3,6,12)),"F").resize((hw,hh),Image.BICUBIC))*warp
+    q=np.stack([(xx+wx).ravel(),(yy+wy).ravel()],1); d=np.empty((len(q),2),np.float32); idx=np.empty((len(q),2),np.int64)
+    for c in range(0,len(q),40000):
+        dd=np.sqrt(((q[c:c+40000,None,:]-pts[None,:,:])**2).sum(2)); o2=np.argpartition(dd,1,axis=1)[:,:2]; v=np.take_along_axis(dd,o2,1); s=np.argsort(v,1)
+        idx[c:c+40000]=np.take_along_axis(o2,s,1); d[c:c+40000]=np.take_along_axis(v,s,1)
+    i0=idx[:,0]; rel=q-pts[i0]; size=math.sqrt(hw*hh/n)
+    shade=(tilt[i0,0]*0.75+tilt[i0,1]*0.65)*0.55+(rel[:,0]*tilt[i0,0]+rel[:,1]*tilt[i0,1])/size*0.55   # facet brightness + slope across it
+    e=d[:,1]-d[:,0]; ridge=np.exp(-(e/1.6)**2); lit=np.exp(-((e-3.5)/2.5)**2)*np.sign(tilt[i0,0]+tilt[i0,1])
+    f=lambda v: np.asarray(Image.fromarray(v.reshape(hh,hw).astype(np.float32),"F").resize((W,H),Image.BICUBIC),np.float32)
+    return f(shade),f(ridge),f(lit)
 def _paper():
-    """Real-paper look at full resolution: warm stock, fine tooth, long fibres, soft mottling and faint crumple shading."""
+    """Crumpled paper with depth: big and small folded facets, hard creases with a lit edge, soft shadow in the valleys, fine paper tooth."""
     r=np.random.default_rng(7)
     def nz(hh,ww,blur=0.0):
         im=Image.fromarray((r.random((hh,ww))*255).astype(np.uint8)).resize((W,H),Image.BICUBIC)
         if blur: im=im.filter(ImageFilter.GaussianBlur(blur))
         return np.asarray(im,np.float32)/255-0.5
-    tooth=nz(H,W,0.7)*16                                    # fine grain you can almost feel
-    fib=nz(H,W//14)*11+nz(H//14,W)*6+nz(H//2,W//40)*7        # long horizontal fibres, a few vertical
-    mott=_up(fbm(43,(3,6,12)))*9                            # uneven pulp
-    hgt=_up(fbm(47,(2,4,8,16)))                             # crumple height map, lit from the top-left
-    gy_,gx_=np.gradient(hgt); crease=np.clip((gx_+gy_)*760,-14,14)
-    yy,xx=np.mgrid[0:H,0:W].astype(np.float32); vg=1-0.12*(((xx/W-0.5)*1.15)**2+((yy/H-0.5)*1.15)**2)
-    return np.array([238,231,217],np.float32)*vg[...,None]+(tooth+fib+mott+crease)[...,None]
+    s1,r1,l1=_facets(46,101,70); s2,r2,l2=_facets(260,202,26)
+    relief=np.clip(s1,-1.6,1.6)*17+np.clip(s2,-1.6,1.6)*9
+    ao=np.asarray(Image.fromarray(relief.astype(np.float32),"F").resize((W//48,H//48),Image.BOX).resize((W,H),Image.BICUBIC),np.float32)      # broad light and shade for depth
+    crease=-(r1*20+r2*10)+(l1*9+l2*5)
+    tooth=nz(H,W,0.7)*10+nz(H,W//14)*4
+    yy,xx=np.mgrid[0:H,0:W].astype(np.float32); vg=1-0.16*(((xx/W-0.5)*1.15)**2+((yy/H-0.5)*1.15)**2)
+    return np.array([236,229,215],np.float32)*vg[...,None]+(relief+ao*0.9+crease+tooth)[...,None]
 if BGMODE=="paper": PAPER=_paper(); PGLOW=_up(np.exp(-(((U-0.5)*0.5625)**2*2.2+(V-0.585)**2*3.0)/(2*0.2**2)))[...,None]
 FLAT=np.array([20,21,25],np.float32)
 def bgframe(now,glow=0.0,gc=(0,0,0)):
