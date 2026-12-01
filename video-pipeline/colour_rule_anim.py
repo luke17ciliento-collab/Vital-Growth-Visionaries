@@ -134,17 +134,19 @@ def _paper():
     tooth=nz(H,W,0.7)*10+nz(H,W//14)*4
     yy,xx=np.mgrid[0:H,0:W].astype(np.float32); vg=1-0.16*(((xx/W-0.5)*1.15)**2+((yy/H-0.5)*1.15)**2)
     return np.array([236,229,215],np.float32)*vg[...,None]+(relief+ao*0.9+crease+tooth)[...,None]
-if BGMODE=="paper": PAPER=_paper(); PGLOW=_up(np.exp(-(((U-0.5)*0.5625)**2*2.2+(V-0.585)**2*3.0)/(2*0.2**2)))[...,None]
+if BGMODE=="paper": PAPER=_paper(); PRATIO=PAPER/np.array([236,229,215],np.float32); PGLOW=_up(np.exp(-(((U-0.5)*0.5625)**2*2.2+(V-0.585)**2*3.0)/(2*0.2**2)))[...,None]
 FLAT=np.array([20,21,25],np.float32)
 def bgframe(now,glow=0.0,gc=(0,0,0)):
     """full: epoxy tinted to the current colour everywhere. top: epoxy colour only in the upper third, flat charcoal below. paper: paper stock, colour as a soft halo behind the screenshot."""
     col=bgcol(now)
     if BGMODE=="paper":
-        c=np.array(col,np.float32); g=0.62*(1-io((now-(RC[0]-0.2))/0.6)); out=PAPER*(1-g*PGLOW)+c*(g*PGLOW)
+        c=np.array(col,np.float32); l=float((c*[.299,.587,.114]).sum()); tgt=c*0.90+(22 if l<70 else 0)   # the crumpled sheet itself takes the current colour
+        out=tgt*PRATIO+(PRATIO-1)*(46*(1-l/255))
         return Image.fromarray(np.clip(out,0,255).astype(np.uint8))
     out=FLAT+(epoxy(col)-FLAT)*TOPM if BGMODE=="top" else epoxy(col)
     return Image.fromarray(np.clip(out,0,255).astype(np.uint8)).resize((W,H),Image.BICUBIC)
-LAB=(30,30,34) if BGMODE=="paper" else (255,255,255)
+LAB=(255,255,255)
+NOCAP=os.environ.get("NOCAP","1")=="1"   # owner asked for no on-screen caption text
 def finish(im,now):
     if BGMODE=='top':
         a=np.asarray(im.convert('RGB')).astype(np.float32); a[:int(H*0.40)]+=GRAIN[0][:int(H*0.40)]   # no grain on the flat part
@@ -172,6 +174,7 @@ def chunks():
     return out
 CH=chunks(); _cl={}
 def caption(im,now,col,y,gal=1.0):
+    if NOCAP: return
     for a,b,txt,hi in CH:
         if a<=now<b:
             k=(txt,col)
@@ -201,7 +204,7 @@ def scene(now,a,b,ei,ct):
     for i in range(3):
         p=now-ct[i]
         if p<=0: continue
-        y=264+i*CSTEP; s=spring(p,6.0,5.5); off=(1-s)*-56; al=eo(p/0.3); sc=(0.94+0.06*s)*gs
+        y=(318 if NOCAP else 264)+i*CSTEP; s=spring(p,6.0,5.5); off=(1-s)*-56; al=eo(p/0.3); sc=(0.94+0.06*s)*gs
         put(im,R["full"][i],540,y+CH_/2+off+gdy,sc,al*gal)
     return im,ac,gal
 def bar(ww,c):
