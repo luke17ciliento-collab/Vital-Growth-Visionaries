@@ -27,7 +27,7 @@ r1_,r2_,r3_=slot("r1",1.9,1.6),slot("r2",1.6,1.4),slot("r3",2.1,2.0); rs_=t_+0.3
 LINES+=[(t_,rs_+r1_,"Sixty percent main colour.",()),(rs_+r1_,rs_+r1_+r2_,"Thirty percent second.",()),(rs_+r1_+r2_,rs_+r1_+r2_+r3_,"Ten percent loud, and only on what you want clicked.",())]
 VOCUE+=[(rs_+0.05,"r1"),(rs_+r1_+0.05,"r2"),(rs_+r1_+r2_+0.05,"r3")]
 RC=(t_,round(rs_+r1_+r2_+r3_,3),[rs_,rs_+r1_,rs_+r1_+r2_]); END=RC[1]; VOCUE.append((END+0.35,"cta"))
-DUR=round(END+max(4.0,(VD.get("cta",0)+1.3)),2); LINES.append((END,DUR,"",()))
+DUR=round(END+(0.35+VD["cta"]+0.45 if VD else 4.0),2)   # with a voice, cut within half a second of the last word; LINES.append((END,DUR,"",()))
 
 def eo(t): t=min(1,max(0,t)); return 1-(1-t)**4
 def io(t): t=min(1,max(0,t)); return t*t*(3-2*t)
