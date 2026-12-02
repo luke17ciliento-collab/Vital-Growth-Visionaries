@@ -11,7 +11,8 @@ HOOK=os.environ.get("HOOK","Your website only needs three colours.")
 import json
 VO=os.environ.get("VO",""); VD=json.load(open(VO+"/dur.json")) if VO else {}
 PAUSE=0.30
-def slot(key,default,minimum=0.0): return round(max(minimum,VD[key]+PAUSE),3) if VD else default
+ONE=bool(VD.get("single"))            # one continuous read: line times come straight from the recording
+def slot(key,default,minimum=0.0): return VD[key] if ONE else (round(max(minimum,VD[key]+PAUSE),3) if VD else default)
 TXT=[(("Charcoal and white. Clean, but nothing to click.",()),("Add ten percent orange. Now every button stands out.",("orange.",))),
      (("Ice blue and navy. Looks calm.",()),("Add electric blue. Now your eye lands on call.",("electric","blue."))),
      (("Linen and black. Looks finished.",()),("Add one green. Now the free estimate is the first thing you see.",("green.",)))]
@@ -23,11 +24,12 @@ for n_,ei_ in enumerate(ORDER):
     LINES+=[(t_,round(t_+d1,3),TXT[ei_][0][0],TXT[ei_][0][1]),(round(t_+d1,3),round(t_+d1+d2,3),TXT[ei_][1][0],TXT[ei_][1][1])]
     VOCUE+=[(t_+0.12,f"p{ei_}a"),(t_+d1+0.12,f"p{ei_}b")]
     SC.append((round(a_,3),round(t_+d1+d2,3),ei_,[0.25 if n_==0 else a_+0.05,(t_+0.3) if n_==0 else a_+0.6,t_+d1+0.4])); t_=round(t_+d1+d2,3)
-r1_,r2_,r3_=slot("r1",1.9,1.6),slot("r2",1.6,1.4),slot("r3",2.1,2.0); rs_=t_+0.35
+r1_,r2_,r3_=slot("r1",1.9,1.6),slot("r2",1.6,1.4),slot("r3",2.1,2.0); rs_=t_+(0.0 if ONE else 0.35)
 LINES+=[(t_,rs_+r1_,"Sixty percent main colour.",()),(rs_+r1_,rs_+r1_+r2_,"Thirty percent second.",()),(rs_+r1_+r2_,rs_+r1_+r2_+r3_,"Ten percent loud, and only on what you want clicked.",())]
 VOCUE+=[(rs_+0.05,"r1"),(rs_+r1_+0.05,"r2"),(rs_+r1_+r2_+0.05,"r3")]
 RC=(t_,round(rs_+r1_+r2_+r3_,3),[rs_,rs_+r1_,rs_+r1_+r2_]); END=RC[1]; VOCUE.append((END+0.35,"cta"))
-DUR=round(END+(0.35+VD["cta"]+0.45 if VD else 4.0),2)   # with a voice, cut within half a second of the last word; LINES.append((END,DUR,"",()))
+DUR=round(END+((0.12 if ONE else 0.35)+VD["cta"]+0.45 if VD else 4.0),2)
+if ONE: VOCUE=[(0.12,"full")]   # with a voice, cut within half a second of the last word; LINES.append((END,DUR,"",()))
 
 def eo(t): t=min(1,max(0,t)); return 1-(1-t)**4
 def io(t): t=min(1,max(0,t)); return t*t*(3-2*t)
