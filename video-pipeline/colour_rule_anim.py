@@ -7,17 +7,27 @@ import os
 # ---- trial-reel variants (env): BGMODE=full|top|paper, ORDER=example order, HOOK=opening line
 BGMODE=os.environ.get("BGMODE","full"); ORDER=[int(x) for x in os.environ.get("ORDER","0,1,2").split(",")]
 HOOK=os.environ.get("HOOK","Your website only needs three colours.")
-# ---- timeline (seconds), built from the order. Re-timed to the voiceover later.
-PAIR=[((3.2,"Charcoal and white. Clean, but nothing to click.",()),(3.6,"Add ten percent orange. Now every button stands out.",("orange.",))),
-      ((2.4,"Ice blue and navy. Looks calm.",()),(3.4,"Add electric blue. Now your eye lands on call.",("electric","blue."))),
-      ((2.4,"Linen and black. Looks finished.",()),(4.2,"Add one green. Now the free estimate is the first thing you see.",("green.",)))]
-LINES=[(0.0,2.2,HOOK,())]; SC=[]; t_=2.2
+# ---- timeline (seconds), built from the order and, when VO=<folder> is set, from the length of each voiced line.
+import json
+VO=os.environ.get("VO",""); VD=json.load(open(VO+"/dur.json")) if VO else {}
+PAUSE=0.30
+def slot(key,default,minimum=0.0): return round(max(minimum,VD[key]+PAUSE),3) if VD else default
+TXT=[(("Charcoal and white. Clean, but nothing to click.",()),("Add ten percent orange. Now every button stands out.",("orange.",))),
+     (("Ice blue and navy. Looks calm.",()),("Add electric blue. Now your eye lands on call.",("electric","blue."))),
+     (("Linen and black. Looks finished.",()),("Add one green. Now the free estimate is the first thing you see.",("green.",)))]
+DEF=[(3.2,3.6),(2.4,3.4),(2.4,4.2)]
+VOCUE=[]                                   # (time, clip key) for the audio mix
+h_=slot("hook",2.2,2.0); LINES=[(0.0,h_,HOOK,())]; VOCUE.append((0.12,"hook")); SC=[]; t_=h_
 for n_,ei_ in enumerate(ORDER):
-    (d1,x1,h1),(d2,x2,h2)=PAIR[ei_]; a_=0.0 if n_==0 else t_
-    LINES+=[(t_,t_+d1,x1,h1),(t_+d1,t_+d1+d2,x2,h2)]
+    d1=slot(f"p{ei_}a",DEF[ei_][0],2.2); d2=slot(f"p{ei_}b",DEF[ei_][1],3.0); a_=0.0 if n_==0 else t_
+    LINES+=[(t_,round(t_+d1,3),TXT[ei_][0][0],TXT[ei_][0][1]),(round(t_+d1,3),round(t_+d1+d2,3),TXT[ei_][1][0],TXT[ei_][1][1])]
+    VOCUE+=[(t_+0.12,f"p{ei_}a"),(t_+d1+0.12,f"p{ei_}b")]
     SC.append((round(a_,3),round(t_+d1+d2,3),ei_,[0.25 if n_==0 else a_+0.05,(t_+0.3) if n_==0 else a_+0.6,t_+d1+0.4])); t_=round(t_+d1+d2,3)
-LINES+=[(21.4,27.0,"Sixty percent main colour. Thirty percent second. Ten percent loud, and only on what you want clicked.",()),(27.0,31.0,"",())]
-RC=(21.4,27.0,[21.7,23.4,25.0]); END=27.0; DUR=31.0
+r1_,r2_,r3_=slot("r1",1.9,1.6),slot("r2",1.6,1.4),slot("r3",2.1,2.0); rs_=t_+0.35
+LINES+=[(t_,rs_+r1_,"Sixty percent main colour.",()),(rs_+r1_,rs_+r1_+r2_,"Thirty percent second.",()),(rs_+r1_+r2_,rs_+r1_+r2_+r3_,"Ten percent loud, and only on what you want clicked.",())]
+VOCUE+=[(rs_+0.05,"r1"),(rs_+r1_+0.05,"r2"),(rs_+r1_+r2_+0.05,"r3")]
+RC=(t_,round(rs_+r1_+r2_+r3_,3),[rs_,rs_+r1_,rs_+r1_+r2_]); END=RC[1]; VOCUE.append((END+0.35,"cta"))
+DUR=round(END+max(4.0,(VD.get("cta",0)+1.3)),2); LINES.append((END,DUR,"",()))
 
 def eo(t): t=min(1,max(0,t)); return 1-(1-t)**4
 def io(t): t=min(1,max(0,t)); return t*t*(3-2*t)
@@ -146,7 +156,7 @@ def bgframe(now,glow=0.0,gc=(0,0,0)):
     out=FLAT+(epoxy(col)-FLAT)*TOPM if BGMODE=="top" else epoxy(col)
     return Image.fromarray(np.clip(out,0,255).astype(np.uint8)).resize((W,H),Image.BICUBIC)
 LAB=(255,255,255)
-NOCAP=os.environ.get("NOCAP","1")=="1"   # owner asked for no on-screen caption text
+NOCAP=os.environ.get("NOCAP","0")=="1"   # owner asked for no on-screen caption text
 def finish(im,now):
     if BGMODE=='top':
         a=np.asarray(im.convert('RGB')).astype(np.float32); a[:int(H*0.40)]+=GRAIN[0][:int(H*0.40)]   # no grain on the flat part
@@ -279,7 +289,7 @@ def pop(g=0.55):
 def chime(g=0.4):
     t=np.arange(int(SR*1.2))/SR; return g*sum(np.sin(2*np.pi*f*t)*np.exp(-t*4)/(i+1) for i,f in enumerate([784,1175,1568]))
 def audio():
-    a=np.zeros(int(SR*DUR)+SR,np.float32)
+    a=np.zeros(int(SR*DUR)+SR,np.float32); G=0.45 if VO else 1.0   # effects sit under the voice
     def add(t,s): i=int(t*SR); a[i:i+len(s)]+=s[:len(a)-i]
     for sa,sb,ei,ct in SC:
         add(sa+0.2,tick(760,0.05,0.14))
@@ -287,7 +297,12 @@ def audio():
             if c is None: continue
             add(c+0.12,pop() if i==2 else tick(1000+150*i))
     for k,c in enumerate(RC[2]): add(c+0.1,tick(820+k*180,0.09,0.4))
-    add(END+0.25,pop(0.4)); add(CLICK,tick(1500,0.035,0.5)); add(CLICK+0.05,tick(900,0.05,0.25)); add(CTA+0.1,pop(0.45)); return a[:int(SR*DUR)]
+    add(END+0.25,pop(0.4)); add(CLICK,tick(1500,0.035,0.5)); add(CLICK+0.05,tick(900,0.05,0.25)); add(CTA+0.1,pop(0.45)); a*=G
+    if VO:
+        for t,k in VOCUE:
+            raw=subprocess.run(["ffmpeg","-v","error","-i",f"{VO}/{k}.wav","-af","highpass=f=70,acompressor=threshold=-20dB:ratio=2.5:makeup=3","-f","f32le","-ar",str(SR),"-ac","1","-"],capture_output=True,check=True).stdout
+            add(t,np.frombuffer(raw,np.float32)*0.9)
+    return a[:int(SR*DUR)]
 if __name__=="__main__":
     if sys.argv[1]=="stills":
         for t in sys.argv[3:]: frame(float(t)).save(f"{sys.argv[2]}_{t}.jpg",quality=90)
