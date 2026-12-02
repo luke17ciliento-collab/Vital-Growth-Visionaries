@@ -9,9 +9,9 @@ P=[("Charcoal and white. Clean, but nothing to click.","Add ten percent orange! 
    ("Linen and black. Looks finished.","Add one green! Now the free estimate is the first thing you see.")]
 R=["Sixty percent main colour.","Thirty percent second.","Ten percent loud, and only on what you want clicked!"]
 CTA="Comment demo, and I'll build you a free demo of your website!"
-V={"XA":("am_puck","en-us",1.10,"Your website only needs three colours!",[0,1,2]),
-   "XB":("af_sarah","en-us",1.10,"Your website has too many colours!",[2,0,1]),
-   "XC":("bm_fable","en-gb",1.12,"One colour decides where people click!",[1,2,0])}
+V={"YA":("am_fenrir","en-us",0.92,"Your website only needs three colours!",[0,1,2]),
+   "YB":("af_heart","en-us",0.85,"Your website has too many colours!",[2,0,1]),
+   "YC":("af_bella","en-us",0.94,"One colour decides where people click!",[1,2,0])}
 NUM={"sixty":"60","thirty":"30","ten":"10"}
 def norm(w): w=re.sub(r"[^a-z0-9']","",w.lower()); return NUM.get(w,w)
 for ver,(vn,lang,sp,hook,order) in V.items():
@@ -29,6 +29,15 @@ for ver,(vn,lang,sp,hook,order) in V.items():
             if norm(words[j].word)==w1: hit=j; break
         if hit is None: raise SystemExit(f"{ver}: could not find line {key!r}; heard: "+" ".join(w.word for w in words[i:i+12]))
         starts.append(0.0 if key=="hook" else max(0,words[hit].start-0.06)); i=hit+1
-    total=len(au)/16000; d={"single":True,"total":total}
-    for n,(key,_) in enumerate(lines): d[key]=round(float((starts[n+1] if n+1<len(lines) else total)-starts[n]),3)
-    json.dump(d,open(f"{ver}/dur.json","w"),indent=1); print(ver,vn,d,flush=True)
+    # Cut the continuous read at the quietest point just before each line, so pauses can be added between lines
+    # without losing the sentence-to-sentence flow of a single take.
+    full,sr2=sf.read(f"{ver}/full.wav"); full=full.astype(np.float32); cuts=[0]
+    for st in starts[1:]:
+        lo=max(0,int((st-0.28)*sr2)); hi=int((st+0.04)*sr2); fr=int(0.02*sr2)
+        e=[np.sqrt((full[p:p+fr]**2).mean()) for p in range(lo,hi,fr//2)]; cuts.append(lo+int(np.argmin(e))*(fr//2)+fr//2)
+    cuts.append(len(full)); d={}; fade=int(0.008*sr2)
+    for n,(key,_) in enumerate(lines):
+        seg=full[cuts[n]:cuts[n+1]].copy(); idx=np.where(np.abs(seg)>0.004)[0]; seg=seg[max(0,idx[0]-int(0.02*sr2)):idx[-1]+int(0.05*sr2)]
+        seg[:fade]*=np.linspace(0,1,fade); seg[-fade:]*=np.linspace(1,0,fade); sf.write(f"{ver}/{key}.wav",seg,sr2); d[key]=round(len(seg)/sr2,3)
+    json.dump(d,open(f"{ver}/dur.json","w"),indent=1); nw=sum(len(t.split()) for _,t in lines)
+    print(ver,vn,d,"spoken %.1fs, %.2f words/s"%(sum(d.values()),nw/sum(d.values())),flush=True)

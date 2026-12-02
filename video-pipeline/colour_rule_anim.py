@@ -10,7 +10,7 @@ HOOK=os.environ.get("HOOK","Your website only needs three colours.")
 # ---- timeline (seconds), built from the order and, when VO=<folder> is set, from the length of each voiced line.
 import json
 VO=os.environ.get("VO",""); VD=json.load(open(VO+"/dur.json")) if VO else {}
-PAUSE=0.30
+PAUSE=float(os.environ.get("PAUSE","0.30"))
 ONE=bool(VD.get("single"))            # one continuous read: line times come straight from the recording
 def slot(key,default,minimum=0.0): return VD[key] if ONE else (round(max(minimum,VD[key]+PAUSE),3) if VD else default)
 TXT=[(("Charcoal and white. Clean, but nothing to click.",()),("Add ten percent orange. Now every button stands out.",("orange.",))),
