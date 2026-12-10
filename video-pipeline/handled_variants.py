@@ -118,15 +118,15 @@ def bg_stress(now):
 def frame_stress(now):
     im = bg_stress(now).copy()
     if now < 3.2:
-        nb = C("hook", lambda: neon_block("SERVICE BUSINESS OWNERS:", "SOUND FAMILIAR?", "every single day", RED)); put(im, nb, 540, 360, 1, min(1, now / 0.25) * (1 - io((now - 2.7) / 0.5)))
+        nb = C("hook", lambda: neon_block("SERVICE BUSINESS OWNERS:", "SOUND FAMILIAR?", "every single day", RED)); put(im, nb, 540, 320, 1, min(1, now / 0.25) * (1 - io((now - 2.7) / 0.5)))
     else:
         d = ImageDraw.Draw(im); a = io((now - 3.0) / 0.5) * (1 - io((now - LOGO_T + 0.4) / 0.4)); d.text((540, 300), "SOUND FAMILIAR?" if now < SWIPE else "NOW IT'S HANDLED", font=B(34), fill=(235, 235, 240, int(220 * a)), anchor="mm")
     n = sum(1 for t in DROP if now >= t); stress = min(1, max(0, (now - 3.5) / 3.0)) * (1 - io((now - SWIPE) / 0.3))
     rnd = random.Random(int(now * FPS)); sx = rnd.uniform(-1, 1) * 14 * stress; sy = rnd.uniform(-1, 1) * 10 * stress
-    gather = io((now - (HANDLED_T + 0.2)) / 0.8)
+    gather = io((now - (HANDLED_T - 0.15)) / 0.5)
     for i in range(n):
         k = n - 1 - i                                  # position in the stack, newest on top
-        t0 = DROP[i]; p = spring(now - t0, 8, 10); y = 500 + k * 116 + (1 - p) * -260
+        t0 = DROP[i]; p = spring(now - t0, 8, 10); y = 590 + k * 112 + (1 - p) * -260
         flipped = now >= FLIP0 + FSTEP * i; fp = (now - FLIP0 - FSTEP * i) / 0.22
         title, sub, kind, app = ALERTS[i]
         if flipped and fp >= 0.5: card = C(("h", i), lambda: notif(HANDLED[i][0], HANDLED[i][1], "check", LEAF, handled=True, app="Vital Growth Visionaries"))
@@ -139,9 +139,9 @@ def frame_stress(now):
     if SWIPE - 0.9 < now < FLIP0 + 0.5:   # the "clear all" press
         a = io((now - SWIPE + 0.9) / 0.3) * (1 - io((now - FLIP0) / 0.4)); press = 0.9 if SWIPE <= now < SWIPE + 0.15 else 1.0
         b = C("btn", lambda: shadowed(_btn("Hand it all off"), 45, 18, 120, 10, 40)); put(im, b, 540, 1640, press, a)
-    if HANDLED_T - 0.1 < now < LOGO_T + 0.3:
-        p = spring(now - HANDLED_T, 7, 9); a = min(1, (now - HANDLED_T) / 0.15) * (1 - io((now - LOGO_T + 0.1) / 0.4))
-        put(im, C("hw", lambda: neon_text("Handled.", 150, WHITE, False, 0)), 540, 1000, 0.6 + 0.4 * p, a)
+    if HANDLED_T + 0.3 < now < LOGO_T + 0.3:
+        p = spring(now - HANDLED_T - 0.35, 7, 9); a = min(1, max(0, (now - HANDLED_T - 0.35) / 0.15)) * (1 - io((now - LOGO_T + 0.1) / 0.4))
+        put(im, C("hw", lambda: neon_text("Handled.", 150, WHITE, False, 0)), 540, 1000, 0.6 + 0.4 * max(0, p), a)
     if now >= LOGO_T - 0.1:
         p = spring(now - LOGO_T, 7, 9); put(im, C("logo", lambda: logo(520)), 540, 760, 0.7 + 0.3 * p, min(1, (now - LOGO_T + 0.1) / 0.3))
         offer(im, OFFER_T, now, 1110)
@@ -224,7 +224,7 @@ def audio():
         for i, t in enumerate(DROP): add(t, buzz(0.32 + 0.04 * i))
         add(SWIPE - 0.1, whoosh(0.5, 0.4));
         for i in range(8): add(FLIP0 + FSTEP * i + 0.08, pop(420 * 2 ** (i / 12 * 2), 0.42))
-        add(HANDLED_T, chime(660, 0.5)); add(LOGO_T, boom(0.55)); add(OFFER_T + 0.8, pop(700, 0.4))
+        add(HANDLED_T + 0.35, chime(660, 0.5)); add(LOGO_T, boom(0.55)); add(OFFER_T + 0.8, pop(700, 0.4))
     else:
         notes = [523, 587, 659, 698, 784, 880, 988, 1047, 1175]
         for i, t in enumerate(ARR): add(t, chime(notes[i], 0.34 + 0.02 * i))
