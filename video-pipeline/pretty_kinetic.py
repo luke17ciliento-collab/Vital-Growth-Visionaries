@@ -67,17 +67,18 @@ else:
     WORDS2 = [("for", "DMSerifItalic", 200, CREAM, INKD, K_C, "slam", 0.4), ("landscapers", "Unbounded", 96, DG, GREEN, K_D, "blur", 0.5),
               ("ready", "Fredoka", 210, YEL, INKD, K_D, "bounce", 0.42), ("for", "PlayfairItalic", 220, TEAL, CREAM, K_D, "slam", 0.36),
               ("MORE.", "Bungee", 240, CREAM, (45, 124, 56), K_C, "glitch", 0.9)]
+DK = float(os.environ.get('DK', '0.68')); EK = float(os.environ.get('EK', '0.6'))   # word time and entrance time multipliers
 def timeline(words, t0):
     out = []; t = t0
-    for w in words: out.append((t, w)); t += w[7]
+    for w in words: w = w[:7] + (round(w[7] * DK, 3),); out.append((t, w)); t += w[7]
     return out, t
 SEG1, T_PH = timeline(WORDS, 0.0); PH_LEN = 6.2; SEG2, T_END = timeline(WORDS2, T_PH + PH_LEN); END_LEN = 4.6; DUR = T_END + END_LEN
 _cache = {}
 def C(k, fn):
     if k not in _cache: _cache[k] = fn()
     return _cache[k]
-def draw_word(base, w, dt):
-    text, font, size, bg, ink, kc, kind, dur = w; cy = 940
+def draw_word(base, w, dt, layer=None):
+    text, font, size, bg, ink, kc, kind, dur = w; cy = 940; dt = dt / EK; dur = dur / EK
     if kind in ("drop", "bounce", "sag"):
         ls, total = C(("L", text, font, size, ink), lambda: letters(text, font, size, ink)); x0 = 540 - total / 2
         for i, (x, im) in enumerate(ls):
@@ -107,7 +108,16 @@ def draw_word(base, w, dt):
 
 def word_frame(now, seg):
     cur = [s for s in seg if now >= s[0]][-1]; t0, w = cur; dt = now - t0
-    base = Image.new("RGBA", (W, H), w[3] + (255,)); kicker(base, w[5]); draw_word(base, w, dt); return base
+    base = Image.new("RGBA", (W, H), w[3] + (255,)); kicker(base, w[5])
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); draw_word(lay, w, dt)
+    left = w[7] - dt; WH = 0.075                      # whip out: the word slides off with a blur just before the cut
+    if left < WH:
+        p = ease_io(1 - left / WH); k = int(p * 46) + 1
+        a = np.asarray(lay).astype(np.float32); ker = np.ones(2 * k + 1) / (2 * k + 1)
+        a = np.stack([np.apply_along_axis(lambda r: np.convolve(r, ker, "same"), 1, a[::2, :, c]).repeat(2, 0)[:H] for c in range(4)], -1)
+        lay = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)); lay = lay.transform((W, H), Image.AFFINE, (1, 0, p * 260, 0, 1, 0), resample=Image.BILINEAR)
+        lay.putalpha(lay.getchannel("A").point(lambda v: int(v * (1 - 0.6 * p))))
+    base.alpha_composite(lay); return base
 
 # ---------- the 'Like this.' phone section, as in the original ----------
 PW, PHH, SW, SH = 600, 1210, 576, 1186
