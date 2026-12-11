@@ -155,7 +155,9 @@ def frame_pride(now):
     if now >= PEND: end_card(base, PEND, now)
     return base
 
-def compose(now): return (frame_wait(now) if MODE == "wait" else frame_pride(now)).convert("RGB")
+def compose(now):
+    now = max(0.0, now)   # motion-blur samples never reach before the first frame
+    return (frame_wait(now) if MODE == "wait" else frame_pride(now)).convert("RGB")
 def frame(now):
     if SUB > 1: acc = sum(np.asarray(compose(now + (k / (SUB - 1) - 0.5) / FPS * 0.5)).astype(np.float32) for k in range(SUB)) / SUB
     else: acc = np.asarray(compose(now)).astype(np.float32)
