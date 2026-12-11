@@ -254,10 +254,10 @@ def bandnoise(n, lo, hi):
     x = rng.normal(0, 1, n); X = np.fft.rfft(x); f = np.fft.rfftfreq(n, 1 / SR); X[(f < lo) | (f > hi)] = 0; y = np.fft.irfft(X, n); return y / (np.abs(y).max() + 1e-9)
 def modal(f, ratios, amps, decays, dur, detune=0.0):
     n = int(SR * dur); t = np.arange(n) / SR; f = f * (1 + detune); return sum(a * np.sin(2 * np.pi * f * r * t) * np.exp(-t * d) for r, a, d in zip(ratios, amps, decays))
-def vibrate(g=0.5):
+def vibrate(g=0.5, pulses=(0.3, 0.3)):
     """A phone buzzing on a table: motor hum with wobble, plus the rattle of the phone against the surface."""
     out = np.zeros(int(SR * 0.9)); pos = 0
-    for on in (0.3, 0.3):
+    for on in pulses:
         n = int(SR * on); t = np.arange(n) / SR; f0 = 172 * (1 + rng.uniform(-0.03, 0.03)); ph = 2 * np.pi * np.cumsum(f0 * (1 + 0.012 * np.sin(2 * np.pi * 9 * t))) / SR
         hum = 0.6 * np.sin(ph) + 0.25 * np.sin(2 * ph) + 0.12 * np.sin(3 * ph); rat = bandnoise(n, 1400, 5200) * (np.abs(np.sin(ph / 2)) ** 10) * 0.9
         e = np.minimum(1, t / 0.02) * np.minimum(1, (on - t) / 0.04); out[pos:pos + n] += (hum + rat) * e; pos += n + int(SR * 0.12)
@@ -288,7 +288,7 @@ def audio():
         for i in range(6): add(FLIP0 + FSTEP * i + 0.06, tock(0.36))
         add(HW, marimba(0.42)); add(LOGO_T, swell(0.35))
     else:
-        for t in ARR: add(t, ding(0.36))
+        for t in ARR: add(t, ding(0.34)); add(t + 0.02, vibrate(0.34, (0.34,)))   # every notification chimes and buzzes, like a real phone
         add(HWP, marimba(0.42)); add(PLOGO, swell(0.35))
     a = reverb(a[: int(SR * dur)]); a += np.random.default_rng(9).normal(0, 1, len(a)) * 10 ** (-58 / 20)   # room tone, so it's never digital silence
     pk = np.abs(a).max(); return (a / pk * 0.8).astype(np.float32)
