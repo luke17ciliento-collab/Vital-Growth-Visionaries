@@ -72,7 +72,9 @@ def timeline(words, t0):
     out = []; t = t0
     for w in words: w = w[:7] + (round(w[7] * DK, 3),); out.append((t, w)); t += w[7]
     return out, t
-SEG1, T_PH = timeline(WORDS, 0.0); PH_LEN = 6.2; SEG2, T_END = timeline(WORDS2, T_PH + PH_LEN); END_LEN = 4.6; DUR = T_END + END_LEN
+NOEND = os.environ.get("NOEND", "1") == "1"   # owner removed the offer end card: the video ends on its last word
+if NOEND: WORDS2 = WORDS2[:-1] + [WORDS2[-1][:7] + (WORDS2[-1][7] + 0.5,)]   # hold the last word a little longer
+SEG1, T_PH = timeline(WORDS, 0.0); PH_LEN = 6.2; SEG2, T_END = timeline(WORDS2, T_PH + PH_LEN); END_LEN = 0.0 if NOEND else 4.6; DUR = T_END + END_LEN
 _cache = {}
 def C(k, fn):
     if k not in _cache: _cache[k] = fn()
@@ -111,7 +113,7 @@ def word_frame(now, seg):
     base = Image.new("RGBA", (W, H), w[3] + (255,)); kicker(base, w[5])
     lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); draw_word(lay, w, dt)
     left = w[7] - dt; WH = 0.075                      # whip out: the word slides off with a blur just before the cut
-    if left < WH:
+    if left < WH and not (NOEND and cur is seg[-1] and seg is SEG2):   # the final word stays put
         p = ease_io(1 - left / WH); k = int(p * 46) + 1
         a = np.asarray(lay).astype(np.float32); ker = np.ones(2 * k + 1) / (2 * k + 1)
         a = np.stack([np.apply_along_axis(lambda r: np.convolve(r, ker, "same"), 1, a[::2, :, c]).repeat(2, 0)[:H] for c in range(4)], -1)
