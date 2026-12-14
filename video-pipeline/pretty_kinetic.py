@@ -1,3 +1,4 @@
+import json
 """The 'pretty websites' reel in its original kinetic-type style, re-scripted for different emotions.
 MODE=sad  : frustration then relief. Slow, muted, sagging words; then snaps into brand colour.
 MODE=hype : excitement. Fast, bright, bouncy words.
@@ -70,13 +71,22 @@ else:
 DK = float(os.environ.get('DK', '0.68')); EK = float(os.environ.get('EK', '0.6'))   # word time and entrance time multipliers
 BEAT = float(os.environ.get('BEAT', '0'))   # beat period in seconds: when set, every word starts on a beat and lasts whole beats
 def qb(x, lo=1): return max(lo, round(x / BEAT)) * BEAT if BEAT else x
+HITS = json.load(open(os.environ["HITS"])) if os.environ.get("HITS") else None   # times of the song's audible hits: words change only on a hit, like the reference
+def nexthit(t, mind): return next((h for h in HITS if h >= t + mind - 1e-6), t + mind)
 def timeline(words, t0):
     out = []; t = t0
-    for w in words: w = w[:7] + (round(qb(w[7] * DK), 4),); out.append((t, w)); t += w[7]
+    for w in words:
+        if HITS and w is words[-1] and words is WORDS2 and NOEND: d = round(max(0.8, min(1.1, HITS[-1] + 0.2 - t)), 4)   # the last word: hold it, then cut before the song runs out (ends on the line)
+        elif HITS: d = round(nexthit(t, max(0.25, 0.8 * w[7] * DK)) - t, 4)   # hold the word until the next hit, so slower where the song is slower
+        else: d = round(qb(w[7] * DK), 4)
+        w = w[:7] + (d,); out.append((t, w)); t += d
     return out, t
 NOEND = os.environ.get("NOEND", "1") == "1"   # owner removed the offer end card: the video ends on its last word
-if NOEND: WORDS2 = WORDS2[:-1] + [WORDS2[-1][:7] + (WORDS2[-1][7] + (1.4 if BEAT else 0.5),)]   # hold the last word a little longer
-SEG1, T_PH = timeline(WORDS, 0.0); PH_LEN = qb(6.2); SEG2, T_END = timeline(WORDS2, T_PH + PH_LEN); END_LEN = 0.0 if NOEND else 4.6; DUR = T_END + END_LEN
+if NOEND: WORDS2 = WORDS2[:-1] + [WORDS2[-1][:7] + (WORDS2[-1][7] + (1.4 if (BEAT or os.environ.get('HITS')) else 0.5),)]   # hold the last word a little longer
+SEG1, T_PH = timeline(WORDS, 0.0); PH_LEN = (min(HITS, key=lambda h: abs(h - (T_PH + 6.0))) - T_PH) if HITS else qb(6.2); SEG2, T_END = timeline(WORDS2, T_PH + PH_LEN); END_LEN = 0.0 if NOEND else 4.6; DUR = T_END + END_LEN
+def qph(x):   # a moment inside the phone scene, moved onto the nearest hit
+    if not HITS: return qb(x)
+    return min(HITS, key=lambda h: abs(h - (T_PH + x))) - T_PH
 _cache = {}
 def C(k, fn):
     if k not in _cache: _cache[k] = fn()
@@ -151,13 +161,13 @@ def phone_frame(now):
     top = int(min(maxs, s)); scr = C(("cr", top), lambda: strip.crop((0, top, strip.width, top + vis)).resize((SW, SH), Image.BICUBIC)).convert("RGBA")
     if bar is not None: b = C("bar", lambda: bar.resize((SW, int(bar.height * sc)), Image.BICUBIC)); scr.paste(b, (0, SH - b.height - 22))
     ph = Image.new("RGBA", (PW, PHH), (0, 0, 0, 0)); pd = ImageDraw.Draw(ph); pd.rounded_rectangle((0, 0, PW - 1, PHH - 1), 64, fill=(12, 12, 12, 255)); ph.paste(scr, (12, 12), rr((SW, SH), 54))
-    NT = qb(4.3)
+    NT = qph(4.3)
     if dt > NT:   # quote request drops onto the screen
         q = ease((dt - NT) / 0.35); nc = notif_card(); ph.alpha_composite(nc if q >= 1 else Image.blend(Image.new("RGBA", nc.size, (0, 0, 0, 0)), nc, q), ((PW - nc.width) // 2, int(10 + (1 - q) * -60)))
     cy = 1040 + (1 - p) * 700 + out_p * 900; rot = (1 - p) * -8 + out_p * 10
     sh = Image.new("RGBA", (PW + 140, PHH + 140), (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle((70, 110, PW + 70, PHH + 110), 64, fill=(0, 0, 0, 120))
     put(base, sh.filter(ImageFilter.GaussianBlur(34)), 540, cy, 1, rot); put(base, ph, 540, cy, 1, rot)
-    for t0, txt, side, y in ((qb(1.2), "Custom-coded", -1, 690), (qb(2.6), "Instant quotes", 1, 990), (qb(3.6), "Built to rank", -1, 1290)):
+    for t0, txt, side, y in ((qph(1.2), "Custom-coded", -1, 690), (qph(2.6), "Instant quotes", 1, 990), (qph(3.6), "Built to rank", -1, 1290)):
         if dt >= t0:
             c = callout(txt); a = ease((dt - t0) / 0.22) * (1 - out_p); x = 250 if side < 0 else 830
             put(base, c, x + (1 - a) * 40 * side, y + out_p * 900, 0.9 + 0.1 * a, 0, a)
