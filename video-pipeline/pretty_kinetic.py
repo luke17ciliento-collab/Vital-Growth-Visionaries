@@ -71,7 +71,8 @@ else:
 DK = float(os.environ.get('DK', '0.68')); EK = float(os.environ.get('EK', '0.6'))   # word time and entrance time multipliers
 BEAT = float(os.environ.get('BEAT', '0'))   # beat period in seconds: when set, every word starts on a beat and lasts whole beats
 def qb(x, lo=1): return max(lo, round(x / BEAT)) * BEAT if BEAT else x
-HITS = json.load(open(os.environ["HITS"])) if os.environ.get("HITS") else None   # times of the song's audible hits: words change only on a hit, like the reference
+LEAD = float(os.environ.get("LEAD", str(2 / 30)))   # change the picture two frames before the hit, so the word has landed when the sound hits (as in the reference)
+HITS = [h - LEAD for h in json.load(open(os.environ["HITS"]))] if os.environ.get("HITS") else None   # times of the song's audible hits: words change only on a hit, like the reference
 def nexthit(t, mind): return next((h for h in HITS if h >= t + mind - 1e-6), t + mind)
 def timeline(words, t0):
     out = []; t = t0
