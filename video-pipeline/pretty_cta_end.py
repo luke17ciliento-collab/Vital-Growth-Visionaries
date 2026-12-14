@@ -7,11 +7,11 @@ sys.path.insert(0, f"{R}/handled/code")
 from handled_v2 import I, BRICO, ease, logo
 W, H, FPS = 1080, 1920, 30
 DG = (9, 57, 53); GREEN = (87, 168, 81); INKD = (10, 37, 34); WHITE = (255, 255, 255)
-CUT = 342                      # phone frame 297 is the last still one before it flies off
-L1 = round(11.540 * FPS) - 1   # "Comment DEMO" readable on the hit at 11.54
-L2 = round(12.536 * FPS) - 1   # the offer headline on the hit at 12.54
-L3 = round(13.772 * FPS) - 1   # the small line on the hit at 13.77
-END = round(15.360 * FPS)      # cut on the hit at 15.36
+CUT = round(10.691 * FPS) - 1   # hard cut to the slide one frame before the hit at 10.69 (phone frame 297 is the last still one)
+L1 = CUT                       # "Comment DEMO" is there on the cut
+L2 = round(11.540 * FPS) - 1   # the offer headline on the hit at 11.54
+L3 = round(12.536 * FPS) - 1   # the small line on the hit at 12.54
+END = round(14.239 * FPS)      # cut on the hit at 14.24
 ENT = 4                        # entrance length in frames
 
 def text_img(lines, font, col, gap=8):
@@ -45,8 +45,8 @@ def p(f, land): return ease(min(1.0, max(0.0, (f - (land - ENT)) / ENT)))   # 0 
 def pop(q): return 0.82 + 0.18 * q + 0.06 * np.sin(np.pi * q) if q < 1 else 1.0   # small overshoot
 def slide(f):
     base = Image.new("RGBA", (W, H), DG + (255,))
-    a = p(f, L1); put(base, MARK, 540, 520 + (1 - a) * 20, 1, a); put(base, COMMENT, 540, 690 + (1 - a) * 24, 1, a)
-    put(base, PILL, 540, 860, pop(a), a)
+    a = ease(min(1.0, (f - L1) / ENT)); k = 1.06 - 0.06 * a   # a hard cut, then a small settle
+    put(base, MARK, 540, 520, k); put(base, COMMENT, 540, 690, k); put(base, PILL, 540, 860, k)
     b = p(f, L2); put(base, KICK, 540, 1060 + (1 - b) * 18, 1, b); put(base, HEAD, 540, 1170 + (1 - b) * 24, 1, b)
     c = p(f, L3); put(base, SUBT, 540, 1330 + (1 - c) * 18, 1, c)
     return base.convert("RGB")
@@ -55,7 +55,7 @@ if __name__ == "__main__":
     if sys.argv[1] == "stills":
         for f in (L1, L2, L3, END - 1): slide(f).save(f"{R}/sync/cta_{f}.png")
         sys.exit()
-    idx = json.load(open(f"{R}/sync/idx_short.json"))[:CUT]; NF = END
+    idx = json.load(open(f"{R}/sync/idx_short2.json"))[:CUT]; NF = END
     wav = f"{R}/sync/cta_song.wav"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "4.055", "-i", f"{R}/sync/src/rec.mp4", "-t", f"{NF / FPS:.4f}", "-vn", "-af", f"afade=t=out:st={NF / FPS - 0.15:.4f}:d=0.15", "-ar", "48000", "-ac", "2", wav], check=True)
     FS = W * H * 3

@@ -1,6 +1,6 @@
 # Re-time the original onto the song's hits. Each word is timed by the moment it becomes readable (its entrance animation
 # plays before the hit), the footage always runs at real speed, and holds/trims happen only while the word sits still.
-import numpy as np, json, subprocess
+import numpy as np, json, subprocess, os
 FPS=30; LEAD=1   # the word is readable one frame before the hit
 H=json.load(open('hits.json')); d=np.load('src_diff.npy')
 A=[0,.37,.8,1.17,1.6,2.23,2.6,3.0,3.43,3.83,4.23,4.6,4.97,5.47,10.03,10.4,10.77,11.3,11.73,12.2,12.6]
@@ -17,15 +17,17 @@ for i in range(len(F)-1):
 n=len(seg); e=[(s['R']-s['a'])/FPS for s in seg]; nat=[(s['b']-s['a'])/FPS for s in seg]
 # DP: hit index for each word's readable moment (word 0 starts the video)
 INF=1e9; dp={None:(0.0,[None])}
+# words pinned to a hit (segment index -> hit time): LAWNS, patios, and, full, YARDS each take the next hit, the phone lands on 6.21
+FORCE=json.loads(os.environ.get('FORCE','{}')); FORCE={int(k):v for k,v in FORCE.items()}
 for i in range(1,n):
     nd={}
     for k,(c,path) in dp.items():
         O_prev = 0.0 if k is None else H[k]-LEAD/FPS-e[i-1]
-        for k2 in ([0] if k is None else range(k+1, len(H))):   # the second word lands on the first hit, like the reference's opening
+        for k2 in ([0] if k is None else ([H.index(FORCE[i])] if i in FORCE else range(k+1, len(H)))):   # the second word lands on the first hit, like the reference's opening
             O = H[k2]-LEAD/FPS-e[i]; g=O-O_prev; x=g-nat[i-1]; s=seg[i-1]
             if seg[i-1]['hs'] if 'hs' in seg[i-1] else False: pass
             if 'hf' not in s:   # the phone scene: real speed, at most 2 frames off
-                if abs(x)>2.5/FPS: continue
+                if abs(x)>2.5/FPS and not (os.environ.get('PHONEFREE') and x>0): continue   # PHONEFREE: the short cut ends after the tour, so the word after it may wait
                 cc=c+abs(x)*20
             else:
                 maxtrim=(s['hf']-s['s0'])/FPS
