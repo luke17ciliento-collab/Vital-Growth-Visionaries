@@ -43,7 +43,8 @@ def put(base, im, cx, cy, sc=1.0, al=1.0):
     base.alpha_composite(im, (int(cx - im.width / 2), int(cy - im.height / 2)))
 def p(f, land): return ease(min(1.0, max(0.0, (f - (land - ENT)) / ENT)))   # 0 -> 1, landed on `land`
 def pop(q): return 0.82 + 0.18 * q + 0.06 * np.sin(np.pi * q) if q < 1 else 1.0   # small overshoot
-def slide(f):
+def slide(f, L1=None, L2=None, L3=None):
+    L1 = CUT if L1 is None else L1; L2 = globals()['L2'] if L2 is None else L2; L3 = globals()['L3'] if L3 is None else L3
     base = Image.new("RGBA", (W, H), DG + (255,))
     a = ease(min(1.0, (f - L1) / ENT)); k = 1.06 - 0.06 * a   # a hard cut, then a small settle
     put(base, MARK, 540, 520, k); put(base, COMMENT, 540, 690, k); put(base, PILL, 540, 860, k)

@@ -78,13 +78,21 @@ def timeline(words, t0):
     out = []; t = t0
     for w in words:
         if HITS and w is words[-1] and words is WORDS2 and NOEND: d = round(max(0.8, min(1.1, HITS[-1] + 0.2 - t)), 4)   # the last word: hold it, then cut before the song runs out (ends on the line)
+        elif HITS and CTA: d = round(nexthit(t, 0.25) - t, 4)   # every word takes the very next hit, so no hit goes by with nothing changing
         elif HITS: d = round(nexthit(t, max(0.25, 0.8 * w[7] * DK)) - t, 4)   # hold the word until the next hit, so slower where the song is slower
         else: d = round(qb(w[7] * DK), 4)
         w = w[:7] + (d,); out.append((t, w)); t += d
     return out, t
+CTA = os.environ.get("CTA") == "1"   # end after the website tour on the Comment DEMO + offer slide
 NOEND = os.environ.get("NOEND", "1") == "1"   # owner removed the offer end card: the video ends on its last word
 if NOEND: WORDS2 = WORDS2[:-1] + [WORDS2[-1][:7] + (WORDS2[-1][7] + (1.4 if (BEAT or os.environ.get('HITS')) else 0.5),)]   # hold the last word a little longer
-SEG1, T_PH = timeline(WORDS, 0.0); PH_LEN = (min(HITS, key=lambda h: abs(h - (T_PH + 6.0))) - T_PH) if HITS else qb(6.2); SEG2, T_END = timeline(WORDS2, T_PH + PH_LEN); END_LEN = 0.0 if NOEND else 4.6; DUR = T_END + END_LEN
+SEG1, T_PH = timeline(WORDS, 0.0)
+if CTA: WORDS2 = []
+PH_LEN = (min(HITS, key=lambda h: abs(h - (T_PH + (5.2 if CTA else 6.0)))) - T_PH) if HITS else qb(6.2);   # with the CTA ending the tour stops about a second after the quote lands
+SEG2, T_END = timeline(WORDS2, T_PH + PH_LEN); END_LEN = 0.0 if NOEND else 4.6; DUR = T_END + END_LEN
+if CTA:   # slide hard-cuts in on the hit that ends the tour; the offer and the small line land on the next hits; cut on a later hit
+    T_CTA = T_PH + PH_LEN; T_OFF = nexthit(T_CTA, 0.7); T_SUB = nexthit(T_OFF, 0.9); DUR = min(nexthit(T_SUB, 1.4), HITS[-1] + LEAD + 0.2)
+    sys.path.insert(0, f"{R}/sync/code"); import cta_end
 def qph(x):   # a moment inside the phone scene, moved onto the nearest hit
     if not HITS: return qb(x)
     return min(HITS, key=lambda h: abs(h - (T_PH + x))) - T_PH
@@ -156,7 +164,7 @@ def phone_frame(now):
     dt = now - T_PH; base = Image.new("RGBA", (W, H), DG + (255,)); d = ImageDraw.Draw(base)
     ta = ease(dt / 0.3); lt = C("lt", lambda: word_img("Like this.", "../fonts2/Bricolage" if False else "RubikBold", 76, (255, 255, 255)))
     put(base, lt, 540, 340, 1, 0, ta); d.text((540, 400), "C A R O L I N A   T U R F   &   L A W N", font=I("SemiBold", 22), fill=(150, 214, 140, int(255 * ta)), anchor="mm")
-    p = ease(dt / 0.45); out_p = ease_io((dt - (PH_LEN - 0.35)) / 0.35)
+    p = ease(dt / 0.45); out_p = 0.0 if CTA else ease_io((dt - (PH_LEN - 0.35)) / 0.35)
     strip, bar = pv.site_strip(); sc = SW / strip.width; vis = int(SH / sc); maxs = strip.height - vis - 10
     s = ease_io((dt - 0.3) / 1.4) * 1450 + ease_io((dt - 1.9) / 3.6) * 1650   # a fast flick, then a slower read
     top = int(min(maxs, s)); scr = C(("cr", top), lambda: strip.crop((0, top, strip.width, top + vis)).resize((SW, SH), Image.BICUBIC)).convert("RGBA")
@@ -202,6 +210,7 @@ def compose(now):
     now = max(0.0, now)
     if now < T_PH: im = word_frame(now, SEG1)
     elif now < T_PH + PH_LEN: im = phone_frame(now)
+    elif CTA: return cta_end.slide(int(round(now * FPS)), int(round(T_CTA * FPS)), int(round(T_OFF * FPS)), int(round(T_SUB * FPS)))
     elif now < T_END: im = word_frame(now, SEG2)
     else: im = end_frame(now)
     return im.convert("RGB")
